@@ -33,6 +33,7 @@ jobs:
 
       - name: Compress ready-to-flash SD image
         run: |
+          sudo chown -R "$(id -u):$(id -g)" build/sd_image
           gzip -1 build/sd_image/bx71_ubuntu_v2.1.img
           ls -lh build/sd_image/bx71_ubuntu_v2.1.img.gz build/sd_image/out/
 
