@@ -31,20 +31,19 @@ jobs:
           chmod +x linux/scripts/build_firstparty_ubuntu_sd.sh
           sudo -E ./linux/scripts/build_firstparty_ubuntu_sd.sh
 
-      - name: Compress ready-to-flash SD image
+      - name: Package and compress ready-to-flash SD image
         run: |
-          sudo chown -R "$(id -u):$(id -g)" build/sd_image
-          gzip -1 build/sd_image/bx71_ubuntu_v2.1.img
-          ls -lh build/sd_image/bx71_ubuntu_v2.1.img.gz build/sd_image/out/
+          mkdir -p build/artifacts
+          sudo gzip -1 -c build/sd_image/bx71_ubuntu_v2.1.img > build/artifacts/bx71_ubuntu_v2.1.img.gz
+          cp build/sd_image/out/BOOT.BIN build/sd_image/out/zImage build/sd_image/out/devicetree.dtb build/sd_image/out/boot.scr build/artifacts/
+          for f in build/sd_image/out/u-boot.img build/sd_image/out/u-boot.itb; do
+            [ -f "$f" ] && cp "$f" build/artifacts/ || true
+          done
+          ls -lh build/artifacts/
 
       - name: Upload ready-to-flash BX71 Ubuntu SD image artifact
         uses: actions/upload-artifact@v4
         with:
           name: bx71-7020-firstparty-ubuntu-sd
-          path: |
-            build/sd_image/bx71_ubuntu_v2.1.img.gz
-            build/sd_image/out/BOOT.BIN
-            build/sd_image/out/u-boot.*
-            build/sd_image/out/zImage
-            build/sd_image/out/devicetree.dtb
+          path: build/artifacts/
           retention-days: 14

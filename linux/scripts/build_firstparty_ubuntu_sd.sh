@@ -150,8 +150,17 @@ parted -s "$IMG_PATH" mkpart primary ext4 132MiB 100%
 
 LOOPDEV="$(losetup --find --show --partscan "$IMG_PATH")"
 cleanup() {
-    umount -R "$WORK_DIR/mnt" 2>/dev/null || true
-    losetup -d "$LOOPDEV" 2>/dev/null || true
+    sync
+    for mp in "$WORK_DIR/mnt/root/sys" "$WORK_DIR/mnt/root/proc" "$WORK_DIR/mnt/root/dev" \
+              "$WORK_DIR/mnt/root" "$WORK_DIR/mnt/boot"; do
+        if mountpoint -q "$mp" 2>/dev/null; then
+            umount "$mp" || umount -l "$mp" || true
+        fi
+    done
+    if [ -n "${LOOPDEV:-}" ]; then
+        losetup -d "$LOOPDEV" 2>/dev/null || true
+        LOOPDEV=""
+    fi
 }
 trap cleanup EXIT
 
@@ -222,4 +231,12 @@ WantedBy=multi-user.target
 EOF
 ln -sf /etc/systemd/system/bx71-webhid.service "$WORK_DIR/mnt/root/etc/systemd/system/multi-user.target.wants/bx71-webhid.service"
 
-echo "=== [7/7] 完成！100% 第一方完整可刷卡镜像已生成：$IMG_PATH ==="
+# 显式刷盘卸载所有挂载点与 loop 设备，确保镜像文件系统处于完全干净状态
+cleanup
+if mountpoint -q "$WORK_DIR/mnt/boot" 2>/dev/null || mountpoint -q "$WORK_DIR/mnt/root" 2>/dev/null; then
+    echo "[ERROR] 镜像分区未能干净卸载！"
+    exit 1
+fi
+rmdir "$WORK_DIR/mnt/boot" "$WORK_DIR/mnt/root" "$WORK_DIR/mnt" 2>/dev/null || true
+
+echo "=== [7/7] 完成！100% 第一方完整可刷卡镜像已生成并干净卸载：$IMG_PATH ==="
