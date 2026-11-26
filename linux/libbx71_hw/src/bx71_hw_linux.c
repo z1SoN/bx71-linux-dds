@@ -566,62 +566,83 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
     if (!has_dma_fft) st->caps_flags &= ~BX71_CAP_XFFT_F32;
     if (!has_dma_cap) st->caps_flags &= ~BX71_CAP_DDS_LOOPBACK;
 
-    /* Open u-dma-buf contiguous DMA buffer. */
+    /* Open contiguous DMA buffer:
+     *   1) Prefer u-dma-buf (/dev/udmabuf0) if driver is loaded.
+     *   2) Otherwise fall back to /dev/mem at reserved top-of-DDR (default 0x1E000000,
+     *      paired with kernel bootargs mem=480M on 512 MiB BX71 DDR3, uncached O_SYNC). */
     const char *buf_name = getenv("BX71_UDMABUF");
     if (!buf_name || !buf_name[0]) buf_name = "udmabuf0";
     snprintf(st->dmabuf_name, sizeof(st->dmabuf_name), "%s", buf_name);
 
     char path[160], val[64];
     snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/phys_addr", st->dmabuf_name);
-    if (read_sysfs_str(path, val, sizeof(val)) != 0) {
-        bx71_hw_set_error(hw, "Failed to read %s", path);
-        hw->impl = st;
-        linux_close(hw);
-        return -1;
-    }
-    st->dmabuf_phys = (uint32_t)strtoul(val, NULL, 0);
+    if (read_sysfs_str(path, val, sizeof(val)) == 0) {
+        st->dmabuf_phys = (uint32_t)strtoul(val, NULL, 0);
 
-    snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/size", st->dmabuf_name);
-    if (read_sysfs_str(path, val, sizeof(val)) != 0) {
-        bx71_hw_set_error(hw, "Failed to read %s", path);
-        hw->impl = st;
-        linux_close(hw);
-        return -1;
-    }
-    st->dmabuf_size = (size_t)strtoul(val, NULL, 0);
-    if (st->dmabuf_size < DMA_MIN_BYTES) {
-        bx71_hw_set_error(hw, "u-dma-buf %s is too small (%zu < %u bytes)",
-                          st->dmabuf_name, st->dmabuf_size, DMA_MIN_BYTES);
-        hw->impl = st;
-        linux_close(hw);
-        return -1;
-    }
+        snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/size", st->dmabuf_name);
+        if (read_sysfs_str(path, val, sizeof(val)) != 0) {
+            bx71_hw_set_error(hw, "Failed to read %s", path);
+            hw->impl = st;
+            linux_close(hw);
+            return -1;
+        }
+        st->dmabuf_size = (size_t)strtoul(val, NULL, 0);
+        if (st->dmabuf_size < DMA_MIN_BYTES) {
+            bx71_hw_set_error(hw, "u-dma-buf %s is too small (%zu < %u bytes)",
+                              st->dmabuf_name, st->dmabuf_size, DMA_MIN_BYTES);
+            hw->impl = st;
+            linux_close(hw);
+            return -1;
+        }
 
-    /* Prefer cached mapping with explicit sync_for_device/sync_for_cpu; fall back to O_SYNC. */
-    snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/sync_mode", st->dmabuf_name);
-    int sync_mode = 0;
-    if (read_sysfs_str(path, val, sizeof(val)) == 0)
-        sync_mode = atoi(val);
-    st->use_cache_sync = (sync_mode == 0 || sync_mode == 4); /* cached modes */
+        /* Prefer cached mapping with explicit sync_for_device/sync_for_cpu; fall back to O_SYNC. */
+        snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/sync_mode", st->dmabuf_name);
+        int sync_mode = 0;
+        if (read_sysfs_str(path, val, sizeof(val)) == 0)
+            sync_mode = atoi(val);
+        st->use_cache_sync = (sync_mode == 0 || sync_mode == 4); /* cached modes */
 
-    snprintf(path, sizeof(path), "/dev/%s", st->dmabuf_name);
-    int open_flags = O_RDWR | (st->use_cache_sync ? 0 : O_SYNC);
-    st->dmabuf_fd = open(path, open_flags);
-    if (st->dmabuf_fd < 0) {
-        bx71_hw_set_error(hw, "Failed to open %s: %s", path, strerror(errno));
-        hw->impl = st;
-        linux_close(hw);
-        return -1;
-    }
+        snprintf(path, sizeof(path), "/dev/%s", st->dmabuf_name);
+        int open_flags = O_RDWR | (st->use_cache_sync ? 0 : O_SYNC);
+        st->dmabuf_fd = open(path, open_flags);
+        if (st->dmabuf_fd < 0) {
+            bx71_hw_set_error(hw, "Failed to open %s: %s", path, strerror(errno));
+            hw->impl = st;
+            linux_close(hw);
+            return -1;
+        }
 
-    void *vm = mmap(NULL, st->dmabuf_size, PROT_READ | PROT_WRITE, MAP_SHARED, st->dmabuf_fd, 0);
-    if (vm == MAP_FAILED) {
-        bx71_hw_set_error(hw, "Failed to mmap %s", path);
-        hw->impl = st;
-        linux_close(hw);
-        return -1;
+        void *vm = mmap(NULL, st->dmabuf_size, PROT_READ | PROT_WRITE, MAP_SHARED, st->dmabuf_fd, 0);
+        if (vm == MAP_FAILED) {
+            bx71_hw_set_error(hw, "Failed to mmap %s", path);
+            hw->impl = st;
+            linux_close(hw);
+            return -1;
+        }
+        st->dmabuf_virt = (uint8_t *)vm;
+    } else {
+        /* Reserved physical DDR DMA pool via /dev/mem (uncached O_SYNC, zero cache incoherency). */
+        const char *phys_env = getenv("BX71_DEVMEM_PHYS");
+        uint32_t phys = (phys_env && phys_env[0]) ? (uint32_t)strtoul(phys_env, NULL, 0) : 0x1E000000u;
+        st->dmabuf_phys = phys;
+        st->dmabuf_size = 0x00400000u; /* 4 MiB */
+        st->use_cache_sync = 0;
+        st->dmabuf_fd = open("/dev/mem", O_RDWR | O_SYNC);
+        if (st->dmabuf_fd < 0) {
+            bx71_hw_set_error(hw, "Neither u-dma-buf nor /dev/mem is accessible: %s", strerror(errno));
+            hw->impl = st;
+            linux_close(hw);
+            return -1;
+        }
+        void *vm = mmap(NULL, st->dmabuf_size, PROT_READ | PROT_WRITE, MAP_SHARED, st->dmabuf_fd, (off_t)phys);
+        if (vm == MAP_FAILED) {
+            bx71_hw_set_error(hw, "Failed to mmap /dev/mem at 0x%08x: %s", phys, strerror(errno));
+            hw->impl = st;
+            linux_close(hw);
+            return -1;
+        }
+        st->dmabuf_virt = (uint8_t *)vm;
     }
-    st->dmabuf_virt = (uint8_t *)vm;
 
     if (has_dma_fft && reset_axi_dma(st->dma_fft.regs) != 0) {
         bx71_hw_set_error(hw, "Failed to reset axi_dma_fft");

@@ -71,7 +71,8 @@ echo 512 > functions/hid.usb0/report_length
 #   09 01     :   Usage (0x01)
 #   91 02     :   Output (Data, Var, Abs) -> 浏览器发往板卡
 #   C0        : End Collection
-printf '\x06\x00\xff\x09\x01\xa1\x01\x15\x00\x26\xff\x00\x75\x08\x96\x00\x02\x09\x01\x81\x02\x96\x00\x02\x09\x01\x91\x02\xc0' \
+# 注意：Ubuntu /bin/sh 为 dash，内置 printf 仅支持八进制 \NNN（不支持 \xHH）！
+printf '\006\000\377\011\001\241\001\025\000\046\377\000\165\010\226\000\002\011\001\201\002\226\000\002\011\001\221\002\300' \
     > functions/hid.usb0/report_desc
 
 ln -s functions/hid.usb0 configs/c.1/

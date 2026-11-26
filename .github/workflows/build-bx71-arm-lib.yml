@@ -1,0 +1,36 @@
+name: Build BX71 ARM Userspace (15s Fast Patch)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "linux/libbx71_hw/**"
+      - "linux/daemon/**"
+      - "linux/CMakeLists.txt"
+
+jobs:
+  build-arm-bin:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARMv7 cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf cmake
+      - name: Cross-compile libbx71_hw.so and bx71_daemon
+        run: |
+          cmake -S linux -B build_arm \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Linux \
+            -DCMAKE_SYSTEM_PROCESSOR=arm \
+            -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc \
+            -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++
+          cmake --build build_arm -j$(nproc)
+          ls -lh build_arm/libbx71_hw.so build_arm/bx71_daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bx71-arm-userspace
+          path: |
+            build_arm/libbx71_hw.so
+            build_arm/bx71_daemon
+          retention-days: 14
