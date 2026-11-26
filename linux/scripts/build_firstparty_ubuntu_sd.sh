@@ -103,9 +103,11 @@ mkdir -p "$UBDIR/board/xilinx/zynq/custom_hw_platform"
 cp "$REPO_ROOT/linux/boot/ps7_init/ps7_init_gpl.c" "$UBDIR/board/xilinx/zynq/custom_hw_platform/"
 cp "$REPO_ROOT/linux/boot/ps7_init/ps7_init_gpl.h" "$UBDIR/board/xilinx/zynq/custom_hw_platform/"
 make -C "$UBDIR" xilinx_zynq_virt_defconfig
-make -C "$UBDIR" -j"$JOBS" EXT_DTB="$WORK_DIR/out/devicetree.dtb" spl/boot.bin u-boot.img
+make -C "$UBDIR" -j"$JOBS" EXT_DTB="$WORK_DIR/out/devicetree.dtb"
 cp "$UBDIR/spl/boot.bin" "$WORK_DIR/out/BOOT.BIN"
-cp "$UBDIR/u-boot.img" "$WORK_DIR/out/u-boot.img"
+[ -f "$UBDIR/u-boot.img" ] && cp "$UBDIR/u-boot.img" "$WORK_DIR/out/u-boot.img"
+[ -f "$UBDIR/u-boot.itb" ] && cp "$UBDIR/u-boot.itb" "$WORK_DIR/out/u-boot.itb"
+ls -lh "$WORK_DIR/out/BOOT.BIN" "$WORK_DIR/out"/u-boot.*
 
 echo "=== [3/7] 编译 u-dma-buf 内核模块 (/dev/udmabuf0) ==="
 if [ ! -d "$WORK_DIR/src/u-dma-buf" ]; then
@@ -116,6 +118,8 @@ make -C "$KDIR" M="$WORK_DIR/src/u-dma-buf" modules
 echo "=== [4/7] 交叉编译 BX71 Linux 软件栈 (libbx71_hw.so + bx71_daemon) ==="
 cmake -S "$REPO_ROOT/linux" -B "$WORK_DIR/build_arm" \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_SYSTEM_NAME=Linux \
+    -DCMAKE_SYSTEM_PROCESSOR=arm \
     -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc \
     -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++
 cmake --build "$WORK_DIR/build_arm" -j"$JOBS"
@@ -158,11 +162,13 @@ mkdir -p "$WORK_DIR/mnt/boot" "$WORK_DIR/mnt/root"
 mount "${LOOPDEV}p1" "$WORK_DIR/mnt/boot"
 mount "${LOOPDEV}p2" "$WORK_DIR/mnt/root"
 
-# 写入 FAT32 启动分区（SPL BOOT.BIN + u-boot.img + bx71_linux.bit + zImage + devicetree.dtb + boot.scr）
-cp "$WORK_DIR/out/BOOT.BIN" "$WORK_DIR/out/u-boot.img" \
+# 写入 FAT32 启动分区（SPL BOOT.BIN + u-boot.img/itb + bx71_linux.bit + zImage + devicetree.dtb + boot.scr）
+cp "$WORK_DIR/out/BOOT.BIN" \
    "$REPO_ROOT/dist/bx71-7020-linux/bx71_linux.bit" \
    "$WORK_DIR/out/zImage" "$WORK_DIR/out/devicetree.dtb" "$WORK_DIR/out/boot.scr" \
    "$WORK_DIR/mnt/boot/"
+[ -f "$WORK_DIR/out/u-boot.img" ] && cp "$WORK_DIR/out/u-boot.img" "$WORK_DIR/mnt/boot/"
+[ -f "$WORK_DIR/out/u-boot.itb" ] && cp "$WORK_DIR/out/u-boot.itb" "$WORK_DIR/mnt/boot/"
 
 # 展开 Canonical 官方 Ubuntu Base 根文件系统
 tar -xpf "$UBUNTU_TAR" -C "$WORK_DIR/mnt/root"
@@ -184,6 +190,10 @@ cat > "$WORK_DIR/mnt/root/etc/fstab" << 'EOF'
 /dev/mmcblk0p1  /boot  vfat  defaults          0 2
 EOF
 cp /usr/bin/qemu-arm-static "$WORK_DIR/mnt/root/usr/bin/"
+mount --bind /dev "$WORK_DIR/mnt/root/dev"
+mount -t proc proc "$WORK_DIR/mnt/root/proc"
+mount -t sysfs sysfs "$WORK_DIR/mnt/root/sys"
+update-binfmts --enable qemu-arm 2>/dev/null || true
 chroot "$WORK_DIR/mnt/root" /bin/bash -c '
     export DEBIAN_FRONTEND=noninteractive
     echo "nameserver 8.8.8.8" > /etc/resolv.conf
@@ -193,6 +203,7 @@ chroot "$WORK_DIR/mnt/root" /bin/bash -c '
     systemctl enable serial-getty@ttyPS0.service || true
     depmod -a $(ls /lib/modules | head -n1)
 '
+umount "$WORK_DIR/mnt/root/sys" "$WORK_DIR/mnt/root/proc" "$WORK_DIR/mnt/root/dev"
 rm -f "$WORK_DIR/mnt/root/usr/bin/qemu-arm-static"
 
 cat > "$WORK_DIR/mnt/root/etc/systemd/system/bx71-webhid.service" << 'EOF'

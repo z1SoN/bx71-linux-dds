@@ -20,8 +20,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git build-essential gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf \
-            u-boot-tools device-tree-compiler bc bison flex libssl-dev \
-            libncurses-dev parted dosfstools e2fsprogs curl qemu-user-static cmake python3-dev swig
+            u-boot-tools device-tree-compiler bc bison flex libssl-dev libgnutls28-dev \
+            uuid-dev pkg-config libncurses-dev parted dosfstools e2fsprogs curl \
+            qemu-user-static binfmt-support cmake python3-dev python3-setuptools swig
 
       - name: Build 100% first-party linux-xlnx + u-boot-xlnx SPL + Ubuntu 22.04 SD image
         env:
@@ -33,7 +34,7 @@ jobs:
       - name: Compress ready-to-flash SD image
         run: |
           gzip -1 build/sd_image/bx71_ubuntu_v2.1.img
-          ls -lh build/sd_image/bx71_ubuntu_v2.1.img.gz build/sd_image/out/BOOT.BIN build/sd_image/out/u-boot.img
+          ls -lh build/sd_image/bx71_ubuntu_v2.1.img.gz build/sd_image/out/
 
       - name: Upload ready-to-flash BX71 Ubuntu SD image artifact
         uses: actions/upload-artifact@v4
@@ -42,7 +43,7 @@ jobs:
           path: |
             build/sd_image/bx71_ubuntu_v2.1.img.gz
             build/sd_image/out/BOOT.BIN
-            build/sd_image/out/u-boot.img
+            build/sd_image/out/u-boot.*
             build/sd_image/out/zImage
             build/sd_image/out/devicetree.dtb
           retention-days: 14
