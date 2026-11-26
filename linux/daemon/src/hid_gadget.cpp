@@ -82,10 +82,24 @@ std::vector<std::string> split_csv(const std::string &line)
 }
 
 #ifndef _WIN32
+/* Linux f_hid 内核驱动默认只有 4 个 IN 发送槽位 (qlen=4)。
+ * 发送 2048 点波形需要连续写 9 个 512B 报告，在 O_NONBLOCK 下第 5 包必遇 EAGAIN；
+ * 因此必须用 poll(POLLOUT) 等待 USB 主机取走旧包后再写下一片，保证零丢片。 */
 bool write_hid_report(int fd, const uint8_t rep[kHidBytes])
 {
-    ssize_t n = write(fd, rep, kHidBytes);
-    return n == static_cast<ssize_t>(kHidBytes);
+    for (int retry = 0; retry < 50; ++retry) {
+        ssize_t n = write(fd, rep, kHidBytes);
+        if (n == static_cast<ssize_t>(kHidBytes))
+            return true;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+            pollfd pfd{fd, POLLOUT, 0};
+            int pr = poll(&pfd, 1, 50);
+            if (pr < 0 && errno != EINTR) return false;
+            continue;
+        }
+        return false;
+    }
+    return false;
 }
 
 void send_ack(int fd, uint32_t token, const std::string &text)

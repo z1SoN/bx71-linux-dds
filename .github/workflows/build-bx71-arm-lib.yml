@@ -26,6 +26,7 @@ jobs:
             -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc \
             -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++
           cmake --build build_arm -j$(nproc)
+          arm-linux-gnueabihf-strip build_arm/libbx71_hw.so build_arm/bx71_daemon
           ls -lh build_arm/libbx71_hw.so build_arm/bx71_daemon
       - uses: actions/upload-artifact@v4
         with:
