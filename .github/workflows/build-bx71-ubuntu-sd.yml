@@ -1,0 +1,48 @@
+name: Build BX71-7020 First-Party Ubuntu SD Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      xlnx_tag:
+        description: "AMD/Xilinx linux-xlnx & u-boot-xlnx release tag"
+        default: "xilinx-v2024.2"
+        required: true
+
+jobs:
+  build-sd-image:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install cross-compile and image packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git build-essential gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf \
+            u-boot-tools device-tree-compiler bc bison flex libssl-dev \
+            libncurses-dev parted dosfstools e2fsprogs curl qemu-user-static cmake python3-dev swig
+
+      - name: Build 100% first-party linux-xlnx + u-boot-xlnx SPL + Ubuntu 22.04 SD image
+        env:
+          XLNX_TAG: ${{ github.event.inputs.xlnx_tag }}
+        run: |
+          chmod +x linux/scripts/build_firstparty_ubuntu_sd.sh
+          sudo -E ./linux/scripts/build_firstparty_ubuntu_sd.sh
+
+      - name: Compress ready-to-flash SD image
+        run: |
+          gzip -1 build/sd_image/bx71_ubuntu_v2.1.img
+          ls -lh build/sd_image/bx71_ubuntu_v2.1.img.gz build/sd_image/out/BOOT.BIN build/sd_image/out/u-boot.img
+
+      - name: Upload ready-to-flash BX71 Ubuntu SD image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bx71-7020-firstparty-ubuntu-sd
+          path: |
+            build/sd_image/bx71_ubuntu_v2.1.img.gz
+            build/sd_image/out/BOOT.BIN
+            build/sd_image/out/u-boot.img
+            build/sd_image/out/zImage
+            build/sd_image/out/devicetree.dtb
+          retention-days: 14

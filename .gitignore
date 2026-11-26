@@ -1,0 +1,30 @@
+# Build outputs & temporary Vivado/Vitis/HLS caches
+/build/
+/export/
+/logs/
+/.Xil/
+/hardware/build_bx71_linux/
+/hardware/build_*/
+vivado*.jou
+vivado*.log
+vivado_featurestore.json
+*.log
+*.jou
+*.str
+*.o
+*.d
+*.obj
+*.dll
+*.exe
+*.so
+_ide/logs
+_ide/.wsdata
+.vitisWorkspace.json
+
+# Keep official dist/bx71-7020-linux deliverables needed by GitHub Actions
+!dist/bx71-7020-linux/bx71_linux.bit
+!dist/bx71-7020-linux/bx71_linux.bit.bin
+!dist/bx71-7020-linux/bx71_linux.xsa
+!dist/bx71-7020-linux/*.dtsi
+!dist/bx71-7020-linux/*.rpt
+!dist/bx71-7020-linux/SHA256SUMS.txt

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Complete first-party Linux Device Tree for Xiaomeige BX71-7020 V3 (XC7Z020-2CLG400I)
+ * Matches hardware/bx71_020_ps.tcl and hardware/linux_pl/build_bx71_linux.tcl (v2.1.0):
+ *   - DDR3   : 512 MiB (0x00000000 - 0x1FFFFFFF, MT41K256M16 RE-125)
+ *   - UART1  : MIO 48..49 -> /dev/ttyPS0 @ 115200
+ *   - SD0    : MIO 40..45 (no CD/WP pin -> broken-cd + disable-wp)
+ *   - USB0   : MIO 28..39, ULPI PHY reset on MIO 46, dr_mode = "peripheral" for ConfigFS f_hid
+ *   - PL IP  : included from bx71-linux-pl.dtsi (DDS 50MHz, axi_dma_cap, xfft, sweep_product, HDMI VDMA)
+ */
+
+/dts-v1/;
+#include "zynq-7000.dtsi"
+
+/ {
+	model = "BX71-7020 V3 Linux DDS+WebHID+Sweep Analyzer";
+	compatible = "xlnx,zynq-7000";
+
+	aliases {
+		serial0 = &uart1;
+		mmc0 = &sdhci0;
+		spi0 = &qspi;
+	};
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x20000000>; /* 512 MiB DDR3 */
+	};
+
+	chosen {
+		bootargs = "console=ttyPS0,115200 root=/dev/mmcblk0p2 rw rootwait earlycon uio_pdrv_genirq.of_id=generic-uio cma=64M";
+		stdout-path = "serial0:115200n8";
+	};
+
+	usb_phy0: phy0 {
+		compatible = "usb-nop-xceiv";
+		#phy-cells = <0>;
+		reset-gpios = <&gpio0 46 1>; /* MIO 46 active-low USB ULPI PHY reset */
+	};
+
+	/* Declare amba_pl bus required by bx71-linux-pl.dtsi (not defined in mainline zynq-7000.dtsi) */
+	amba_pl: amba_pl {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		compatible = "simple-bus";
+		ranges;
+	};
+};
+
+#include "bx71-linux-pl.dtsi"
+
+&clkc {
+	ps-clk-frequency = <33333333>;
+};
+
+&uart1 {
+	status = "okay";
+};
+
+&sdhci0 {
+	status = "okay";
+	broken-cd;
+	disable-wp;
+};
+
+&qspi {
+	status = "okay";
+	is-dual = <0>;
+	num-cs = <1>;
+};
+
+&usb0 {
+	status = "okay";
+	dr_mode = "peripheral"; /* Device mode for Linux ConfigFS f_hid 512B WebHID */
+	usb-phy = <&usb_phy0>;
+};

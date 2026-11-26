@@ -1,0 +1,1029 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.2 (win64) Build 6713330 Sat Nov 07 01:26:36 MST 2026
+| Date         : Fri Nov 27 02:03:02 2026
+| Host         : WIN-R98PKI269J6 running 64-bit major release  (build 9200)
+| Command      : report_timing_summary -file C:/Users/USER/Desktop/bench_test/hardware/build_bx71_linux/timing_summary.rpt
+| Design       : bx71_linux_bd_wrapper
+| Device       : 7z020-clg400
+| Speed File   : -2  PRODUCTION 1.12 2019-11-22
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Summary Report
+
+------------------------------------------------------------------------------------------------
+| Timer Settings
+| --------------
+------------------------------------------------------------------------------------------------
+
+  Enable Multi Corner Analysis               :  Yes
+  Enable Pessimism Removal                   :  Yes
+  Pessimism Removal Resolution               :  Nearest Common Node
+  Enable Input Delay Default Clock           :  No
+  Enable Preset / Clear Arcs                 :  No
+  Disable Flight Delays                      :  No
+  Ignore I/O Paths                           :  No
+  Timing Early Launch at Borrowing Latches   :  No
+  Borrow Time for Max Delay Exceptions       :  Yes
+  Merge Timing Exceptions                    :  Yes
+  Inter-SLR Compensation                     :  Conservative
+
+  Corner  Analyze    Analyze    
+  Name    Max Paths  Min Paths  
+  ------  ---------  ---------  
+  Slow    Yes        Yes        
+  Fast    Yes        Yes        
+
+
+------------------------------------------------------------------------------------------------
+| Report Methodology
+| ------------------
+------------------------------------------------------------------------------------------------
+
+Rule       Severity          Description                                         Violations  
+---------  ----------------  --------------------------------------------------  ----------  
+TIMING-4   Critical Warning  Invalid primary clock redefinition on a clock tree  1           
+TIMING-27  Critical Warning  Invalid primary clock on hierarchical pin           1           
+TIMING-9   Warning           Unknown CDC Logic                                   1           
+XDCB-5     Warning           Runtime inefficient way to find pin objects         8           
+
+Note: This report is based on the most recent report_methodology run and may not be up-to-date. Run report_methodology on the current design for the latest report.
+
+
+
+check_timing report
+
+Table of Contents
+-----------------
+1. checking no_clock (0)
+2. checking constant_clock (0)
+3. checking pulse_width_clock (0)
+4. checking unconstrained_internal_endpoints (0)
+5. checking no_input_delay (0)
+6. checking no_output_delay (4)
+7. checking multiple_clock (0)
+8. checking generated_clocks (0)
+9. checking loops (0)
+10. checking partial_input_delay (0)
+11. checking partial_output_delay (0)
+12. checking latch_loops (0)
+
+1. checking no_clock (0)
+------------------------
+ There are 0 register/latch pins with no clock.
+
+
+2. checking constant_clock (0)
+------------------------------
+ There are 0 register/latch pins with constant_clock.
+
+
+3. checking pulse_width_clock (0)
+---------------------------------
+ There are 0 register/latch pins which need pulse_width check
+
+
+4. checking unconstrained_internal_endpoints (0)
+------------------------------------------------
+ There are 0 pins that are not constrained for maximum delay.
+
+ There are 0 pins that are not constrained for maximum delay due to constant clock.
+
+
+5. checking no_input_delay (0)
+------------------------------
+ There are 0 input ports with no input delay specified.
+
+ There are 0 input ports with no input delay but user has a false path constraint.
+
+
+6. checking no_output_delay (4)
+-------------------------------
+ There are 4 ports with no output delay specified. (HIGH)
+
+ There are 0 ports with no output delay but user has a false path constraint
+
+ There are 0 ports with no output delay but with a timing clock defined on it or propagating through it
+
+
+7. checking multiple_clock (0)
+------------------------------
+ There are 0 register/latch pins with multiple clocks.
+
+
+8. checking generated_clocks (0)
+--------------------------------
+ There are 0 generated clocks that are not connected to a clock source.
+
+
+9. checking loops (0)
+---------------------
+ There are 0 combinational loops in the design.
+
+
+10. checking partial_input_delay (0)
+------------------------------------
+ There are 0 input ports with partial input delay specified.
+
+
+11. checking partial_output_delay (0)
+-------------------------------------
+ There are 0 ports with partial output delay specified.
+
+
+12. checking latch_loops (0)
+----------------------------
+ There are 0 combinational latch loops in the design through latch input
+
+
+
+------------------------------------------------------------------------------------------------
+| Design Timing Summary
+| ---------------------
+------------------------------------------------------------------------------------------------
+
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+      0.960        0.000                      0               108089        0.033        0.000                      0               107949        1.101        0.000                       0                 37477  
+
+
+All user specified timing constraints are met.
+
+
+------------------------------------------------------------------------------------------------
+| Clock Summary
+| -------------
+------------------------------------------------------------------------------------------------
+
+Clock                                      Waveform(ns)         Period(ns)      Frequency(MHz)
+-----                                      ------------         ----------      --------------
+bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1  {0.000 5.000}        10.000          100.000         
+  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0    {0.000 6.734}        13.468          74.250          
+  clk_out2_bx71_linux_bd_clk_wiz_hdmi_0    {0.000 1.347}        2.694           371.250         
+  clkfbout_bx71_linux_bd_clk_wiz_hdmi_0    {0.000 25.000}       50.000          20.000          
+clk_fpga_0                                 {0.000 5.000}        10.000          100.000         
+clk_fpga_1                                 {0.000 10.000}       20.000          50.000          
+
+
+------------------------------------------------------------------------------------------------
+| Intra Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+Clock                                          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+-----                                          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1                                                                                                                                                    3.000        0.000                       0                     1  
+  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0          3.874        0.000                      0                 5417        0.058        0.000                      0                 5417        5.880        0.000                       0                  2827  
+  clk_out2_bx71_linux_bd_clk_wiz_hdmi_0                                                                                                                                                      1.101        0.000                       0                    10  
+  clkfbout_bx71_linux_bd_clk_wiz_hdmi_0                                                                                                                                                     48.408        0.000                       0                     3  
+clk_fpga_0                                       0.960        0.000                      0               101319        0.033        0.000                      0               101319        3.870        0.000                       0                 34066  
+clk_fpga_1                                      13.574        0.000                      0                 1211        0.075        0.000                      0                 1211        9.146        0.000                       0                   570  
+
+
+------------------------------------------------------------------------------------------------
+| Inter Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+From Clock                             To Clock                                   WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------                             --------                                   -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
+clk_fpga_0                             clk_out1_bx71_linux_bd_clk_wiz_hdmi_0        8.758        0.000                      0                   65                                                                        
+clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  clk_fpga_0                                  11.956        0.000                      0                   45                                                                        
+clk_fpga_1                             clk_fpga_0                                  18.848        0.000                      0                   15                                                                        
+clk_fpga_0                             clk_fpga_1                                   8.096        0.000                      0                   47                                                                        
+
+
+------------------------------------------------------------------------------------------------
+| Other Path Groups Table
+| -----------------------
+------------------------------------------------------------------------------------------------
+
+Path Group                             From Clock                             To Clock                                   WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------                             ----------                             --------                                   -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
+**async_default**                      clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0       10.436        0.000                      0                    2        0.755        0.000                      0                    2  
+
+
+------------------------------------------------------------------------------------------------
+| Timing Details
+| --------------
+------------------------------------------------------------------------------------------------
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+  To Clock:  bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+
+Setup :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+PW    :            0  Failing Endpoints,  Worst Slack        3.000ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+Waveform(ns):       { 0.000 5.000 }
+Period(ns):         10.000
+Sources:            { bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1 }
+
+Check Type        Corner  Lib Pin            Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location         Pin
+Min Period        n/a     MMCME2_ADV/CLKIN1  n/a            1.249         10.000      8.751      MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKIN1
+Max Period        n/a     MMCME2_ADV/CLKIN1  n/a            100.000       10.000      90.000     MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKIN1
+Low Pulse Width   Slow    MMCME2_ADV/CLKIN1  n/a            2.000         5.000       3.000      MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKIN1
+High Pulse Width  Slow    MMCME2_ADV/CLKIN1  n/a            2.000         5.000       3.000      MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKIN1
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+  To Clock:  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+
+Setup :            0  Failing Endpoints,  Worst Slack        3.874ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.058ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        5.880ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             3.874ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.soft_resetn_reg/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Destination:            bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.core_control_regs_int_reg[1][0]/R
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Path Group:             clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.468ns  (clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@13.468ns - clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@0.000ns)
+  Data Path Delay:        8.947ns  (logic 0.484ns (5.410%)  route 8.463ns (94.590%))
+  Logic Levels:           1  (LUT1=1)
+  Clock Path Skew:        -0.052ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    1.439ns = ( 14.907 - 13.468 ) 
+    Source Clock Delay      (SCD):    1.602ns
+    Clock Pessimism Removal (CPR):    0.111ns
+  Clock Uncertainty:      0.172ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.338ns
+    Phase Error              (PE):    0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                      0.000     0.000 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       1.552     1.552    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -3.232    -1.680 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           1.597    -0.083    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.085     0.002 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        1.600     1.602    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/vid_aclk
+    SLICE_X56Y129        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.soft_resetn_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X56Y129        FDRE (Prop_fdre_C_Q)         0.379     1.981 f  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.soft_resetn_reg/Q
+                         net (fo=67, routed)          2.457     4.438    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/resetn_out
+    SLICE_X52Y144        LUT1 (Prop_lut1_I0_O)        0.105     4.543 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/GEN_HAS_IRQ.irq_i_1/O
+                         net (fo=1133, routed)        6.006    10.549    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/GEN_HAS_IRQ.irq_i_1_n_0
+    SLICE_X82Y126        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.core_control_regs_int_reg[1][0]/R
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                     13.468    13.468 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000    13.468 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       1.386    14.854    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -2.915    11.939 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           1.454    13.393    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.077    13.470 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        1.437    14.907    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/vid_aclk
+    SLICE_X82Y126        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.core_control_regs_int_reg[1][0]/C
+                         clock pessimism              0.111    15.018    
+                         clock uncertainty           -0.172    14.846    
+    SLICE_X82Y126        FDRE (Setup_fdre_C_R)       -0.423    14.423    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.core_control_regs_int_reg[1][0]
+  -------------------------------------------------------------------
+                         required time                         14.423    
+                         arrival time                         -10.549    
+  -------------------------------------------------------------------
+                         slack                                  3.874    
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.058ns  (arrival time - required time)
+  Source:                 bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[45].GEN_MUX_REG.data_out_reg_reg[45][29]/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Destination:            bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg_reg[4][29]/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Path Group:             clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@0.000ns - clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@0.000ns)
+  Data Path Delay:        0.429ns  (logic 0.251ns (58.497%)  route 0.178ns (41.503%))
+  Logic Levels:           2  (LUT6=1 MUXF7=1)
+  Clock Path Skew:        0.266ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    0.909ns
+    Source Clock Delay      (SCD):    0.634ns
+    Clock Pessimism Removal (CPR):    0.009ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                      0.000     0.000 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       0.597     0.597    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -1.150    -0.553 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.529    -0.024    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.002 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        0.632     0.634    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/vid_aclk
+    SLICE_X51Y135        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[45].GEN_MUX_REG.data_out_reg_reg[45][29]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X51Y135        FDRE (Prop_fdre_C_Q)         0.141     0.775 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[45].GEN_MUX_REG.data_out_reg_reg[45][29]/Q
+                         net (fo=1, routed)           0.178     0.953    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[45].GEN_MUX_REG.data_out_reg_reg[45]_7[29]
+    SLICE_X49Y136        LUT6 (Prop_lut6_I1_O)        0.045     0.998 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg[4][29]_i_3/O
+                         net (fo=1, routed)           0.000     0.998    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg[4][29]_i_3_n_0
+    SLICE_X49Y136        MUXF7 (Prop_muxf7_I1_O)      0.065     1.063 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg_reg[4][29]_i_1/O
+                         net (fo=1, routed)           0.000     1.063    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg_reg[4][29]_i_1_n_0
+    SLICE_X49Y136        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg_reg[4][29]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                      0.000     0.000 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       0.864     0.864    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -1.467    -0.603 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.576    -0.027    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     0.002 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        0.907     0.909    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/vid_aclk
+    SLICE_X49Y136        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg_reg[4][29]/C
+                         clock pessimism             -0.009     0.900    
+    SLICE_X49Y136        FDRE (Hold_fdre_C_D)         0.105     1.005    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.GENR_MUX0/GEN_TREE.GEN_BRANCH[4].GEN_MUX_REG.data_out_reg_reg[4][29]
+  -------------------------------------------------------------------
+                         required time                         -1.005    
+                         arrival time                           1.063    
+  -------------------------------------------------------------------
+                         slack                                  0.058    
+
+
+
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+Waveform(ns):       { 0.000 6.734 }
+Period(ns):         13.468
+Sources:            { bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0 }
+
+Check Type        Corner  Lib Pin             Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location         Pin
+Min Period        n/a     RAMB36E1/CLKBWRCLK  n/a            2.170         13.468      11.298     RAMB36_X5Y18     bx71_linux_bd_i/v_axi4s_vid_out_0/inst/COUPLER_INST/generate_async_fifo.FIFO_INST/XPM_FIFO_ASYNC_INST/gnuram_async_fifo.xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0/CLKBWRCLK
+Max Period        n/a     MMCME2_ADV/CLKOUT0  n/a            213.360       13.468      199.892    MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+Low Pulse Width   Slow    SRL16E/CLK          n/a            0.854         6.734       5.880      SLICE_X108Y109   bx71_linux_bd_i/rst_pix/U0/EXT_LPF/POR_SRL_I/CLK
+High Pulse Width  Slow    SRL16E/CLK          n/a            0.854         6.734       5.880      SLICE_X108Y109   bx71_linux_bd_i/rst_pix/U0/EXT_LPF/POR_SRL_I/CLK
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_out2_bx71_linux_bd_clk_wiz_hdmi_0
+  To Clock:  clk_out2_bx71_linux_bd_clk_wiz_hdmi_0
+
+Setup :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+PW    :            0  Failing Endpoints,  Worst Slack        1.101ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clk_out2_bx71_linux_bd_clk_wiz_hdmi_0
+Waveform(ns):       { 0.000 1.347 }
+Period(ns):         2.694
+Sources:            { bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT1 }
+
+Check Type  Corner  Lib Pin             Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location         Pin
+Min Period  n/a     BUFG/I              n/a            1.592         2.694       1.101      BUFGCTRL_X0Y1    bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout2_buf/I
+Max Period  n/a     MMCME2_ADV/CLKOUT1  n/a            213.360       2.694       210.666    MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT1
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clkfbout_bx71_linux_bd_clk_wiz_hdmi_0
+  To Clock:  clkfbout_bx71_linux_bd_clk_wiz_hdmi_0
+
+Setup :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+PW    :            0  Failing Endpoints,  Worst Slack       48.408ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clkfbout_bx71_linux_bd_clk_wiz_hdmi_0
+Waveform(ns):       { 0.000 25.000 }
+Period(ns):         50.000
+Sources:            { bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKFBOUT }
+
+Check Type  Corner  Lib Pin             Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location         Pin
+Min Period  n/a     BUFG/I              n/a            1.592         50.000      48.408     BUFGCTRL_X0Y2    bx71_linux_bd_i/clk_wiz_hdmi/inst/clkf_buf/I
+Max Period  n/a     MMCME2_ADV/CLKFBIN  n/a            100.000       50.000      50.000     MMCME2_ADV_X1Y0  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKFBIN
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_fpga_0
+  To Clock:  clk_fpga_0
+
+Setup :            0  Failing Endpoints,  Worst Slack        0.960ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.033ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        3.870ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.960ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.main_ram_loop[0].mux_8to1.has_output_reg.addrb_mux_sel_reg_reg[1]/C
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp_reg[32]/D
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_fpga_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_fpga_0 rise@10.000ns - clk_fpga_0 rise@0.000ns)
+  Data Path Delay:        8.973ns  (logic 0.796ns (8.871%)  route 8.177ns (91.129%))
+  Logic Levels:           2  (LUT6=1 MUXF7=1)
+  Clock Path Skew:        0.027ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    2.388ns = ( 12.388 - 10.000 ) 
+    Source Clock Delay      (SCD):    2.457ns
+    Clock Pessimism Removal (CPR):    0.097ns
+  Clock Uncertainty:      0.154ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.300ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_fpga_0 rise edge)
+                                                      0.000     0.000 r  
+    PS7_X0Y0             PS7                          0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
+                         net (fo=1, routed)           0.994     0.994    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.085     1.079 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       1.378     2.457    bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/clk
+    SLICE_X53Y23         FDRE                                         r  bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.main_ram_loop[0].mux_8to1.has_output_reg.addrb_mux_sel_reg_reg[1]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X53Y23         FDRE (Prop_fdre_C_Q)         0.348     2.805 r  bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.main_ram_loop[0].mux_8to1.has_output_reg.addrb_mux_sel_reg_reg[1]/Q
+                         net (fo=126, routed)         8.177    10.982    bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.main_ram_loop[0].mux_8to1.has_output_reg.addrb_mux_sel_reg_reg[1]
+    SLICE_X106Y68        LUT6 (Prop_lut6_I2_O)        0.242    11.224 r  bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp[32]_i_3/O
+                         net (fo=1, routed)           0.000    11.224    bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp[32]_i_3_n_8193
+    SLICE_X106Y68        MUXF7 (Prop_muxf7_I1_O)      0.206    11.430 r  bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp_reg[32]_i_1/O
+                         net (fo=1, routed)           0.000    11.430    bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.main_ram_loop[3].pad_dout_b[4]
+    SLICE_X106Y68        FDRE                                         r  bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp_reg[32]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_fpga_0 rise edge)
+                                                     10.000    10.000 r  
+    PS7_X0Y0             PS7                          0.000    10.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
+                         net (fo=1, routed)           0.905    10.906    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.077    10.983 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       1.405    12.388    bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/clk
+    SLICE_X106Y68        FDRE                                         r  bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp_reg[32]/C
+                         clock pessimism              0.097    12.484    
+                         clock uncertainty           -0.154    12.330    
+    SLICE_X106Y68        FDRE (Setup_fdre_C_D)        0.060    12.390    bx71_linux_bd_i/xfft_0/U0/i_synth/non_native_flt_non_ssr_fft.xfft_inst/floating_point.xfft_inst/get_block_max_exp/delay_mem/blk_ram.use_bram_only.mem/depth_14.use_fabric_register.doutb_tmp_reg[32]
+  -------------------------------------------------------------------
+                         required time                         12.390    
+                         arrival time                         -11.430    
+  -------------------------------------------------------------------
+                         slack                                  0.960    
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.033ns  (arrival time - required time)
+  Source:                 bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_realigner_btt2_reg[10]/C
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[12]/D
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_fpga_0
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (clk_fpga_0 rise@0.000ns - clk_fpga_0 rise@0.000ns)
+  Data Path Delay:        0.518ns  (logic 0.373ns (71.943%)  route 0.145ns (28.057%))
+  Logic Levels:           3  (CARRY4=2 LUT4=1)
+  Clock Path Skew:        0.351ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.330ns
+    Source Clock Delay      (SCD):    0.944ns
+    Clock Pessimism Removal (CPR):    0.035ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_fpga_0 rise edge)
+                                                      0.000     0.000 r  
+    PS7_X0Y0             PS7                          0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
+                         net (fo=1, routed)           0.310     0.310    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.026     0.336 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       0.608     0.944    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/m_axi_s2mm_aclk
+    SLICE_X96Y99         FDRE                                         r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_realigner_btt2_reg[10]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X96Y99         FDRE (Prop_fdre_C_Q)         0.164     1.108 r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_realigner_btt2_reg[10]/Q
+                         net (fo=3, routed)           0.145     1.252    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_realigner_btt2[10]
+    SLICE_X94Y99         LUT4 (Prop_lut4_I0_O)        0.045     1.297 r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr[11]_i_7/O
+                         net (fo=1, routed)           0.000     1.297    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr[11]_i_7_n_0
+    SLICE_X94Y99         CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.111     1.408 r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[11]_i_1/CO[3]
+                         net (fo=1, routed)           0.001     1.409    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[11]_i_1_n_0
+    SLICE_X94Y100        CARRY4 (Prop_carry4_CI_O[0])
+                                                      0.053     1.462 r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[15]_i_1/O[0]
+                         net (fo=1, routed)           0.000     1.462    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[15]_i_1_n_7
+    SLICE_X94Y100        FDRE                                         r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[12]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_fpga_0 rise edge)
+                                                      0.000     0.000 r  
+    PS7_X0Y0             PS7                          0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
+                         net (fo=1, routed)           0.337     0.337    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.029     0.366 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       0.964     1.330    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/m_axi_s2mm_aclk
+    SLICE_X94Y100        FDRE                                         r  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[12]/C
+                         clock pessimism             -0.035     1.295    
+    SLICE_X94Y100        FDRE (Hold_fdre_C_D)         0.134     1.429    bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_INCLUDE_IBTTCC.I_S2MM_MSTR_IBTTCC/sig_btt_cntr_reg[12]
+  -------------------------------------------------------------------
+                         required time                         -1.429    
+                         arrival time                           1.462    
+  -------------------------------------------------------------------
+                         slack                                  0.033    
+
+
+
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clk_fpga_0
+Waveform(ns):       { 0.000 5.000 }
+Period(ns):         10.000
+Sources:            { bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0] }
+
+Check Type        Corner  Lib Pin                   Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location       Pin
+Min Period        n/a     <encrypted_cellview>/CLK  n/a            3.272         10.000      6.728      DSP48_X0Y8     bx71_linux_bd_i/sweep_product_0/inst/grp_sweep_product_Pipeline_sweep_bins_fu_82/dmul_64ns_64ns_64_7_max_dsp_1_U2/sweep_product_dmul_64ns_64ns_64_7_max_dsp_1_ip_u/U0/i_synth/MULT.OP/i_non_prim.MULT/DSP48E1_SPD_DBL_VARIANT.FIX_MULT/DSP4/i_no_versal_es1_workaround.DSP/CLK
+Low Pulse Width   Slow    RAMD32/CLK                n/a            1.130         5.000       3.870      SLICE_X100Y87  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_ENABLE_INDET_BTT_SF.I_INDET_BTT/I_XD_FIFO/NON_BLK_MEM.I_SYNC_FIFOGEN_FIFO/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0_15_0_5/RAMA/CLK
+High Pulse Width  Slow    RAMD32/CLK                n/a            1.130         5.000       3.870      SLICE_X100Y87  bx71_linux_bd_i/axi_dma_cap/U0/I_PRMRY_DATAMOVER/GEN_S2MM_FULL.I_S2MM_FULL_WRAPPER/GEN_ENABLE_INDET_BTT_SF.I_INDET_BTT/I_XD_FIFO/NON_BLK_MEM.I_SYNC_FIFOGEN_FIFO/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0_15_0_5/RAMA/CLK
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_fpga_1
+  To Clock:  clk_fpga_1
+
+Setup :            0  Failing Endpoints,  Worst Slack       13.574ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.075ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        9.146ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             13.574ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[8]/C
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_1  {rise@0.000ns fall@10.000ns period=20.000ns})
+  Destination:            bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[20]/R
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_1  {rise@0.000ns fall@10.000ns period=20.000ns})
+  Path Group:             clk_fpga_1
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            20.000ns  (clk_fpga_1 rise@20.000ns - clk_fpga_1 rise@0.000ns)
+  Data Path Delay:        5.581ns  (logic 1.235ns (22.130%)  route 4.346ns (77.870%))
+  Logic Levels:           5  (CARRY4=3 LUT5=1 LUT6=1)
+  Clock Path Skew:        -0.029ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    2.427ns = ( 22.427 - 20.000 ) 
+    Source Clock Delay      (SCD):    2.697ns
+    Clock Pessimism Removal (CPR):    0.241ns
+  Clock Uncertainty:      0.302ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.600ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_fpga_1 rise edge)
+                                                      0.000     0.000 r  
+    PS7_X0Y0             PS7                          0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[1]
+                         net (fo=1, routed)           0.994     0.994    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[1]
+    BUFGCTRL_X0Y17       BUFG (Prop_bufg_I_O)         0.085     1.079 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_1.FCLK_CLK_1_BUFG/O
+                         net (fo=569, routed)         1.618     2.697    bx71_linux_bd_i/dds_wave_capture_0/inst/clk_50m
+    SLICE_X85Y110        FDRE                                         r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[8]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X85Y110        FDRE (Prop_fdre_C_Q)         0.379     3.076 r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[8]/Q
+                         net (fo=3, routed)           0.955     4.031    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[8]
+    SLICE_X86Y111        LUT6 (Prop_lut6_I0_O)        0.105     4.136 r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__0_i_4/O
+                         net (fo=1, routed)           0.448     4.584    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__0_i_4_n_0
+    SLICE_X84Y111        CARRY4 (Prop_carry4_DI[0]_CO[3])
+                                                      0.436     5.020 r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     5.020    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__0_n_0
+    SLICE_X84Y112        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.098     5.118 r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     5.118    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__1_n_0
+    SLICE_X84Y113        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.098     5.216 r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__2/CO[3]
+                         net (fo=2, routed)           1.546     6.761    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt0_carry__2_n_0
+    SLICE_X97Y111        LUT5 (Prop_lut5_I3_O)        0.119     6.880 r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt[0]_i_1/O
+                         net (fo=32, routed)          1.397     8.278    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt[0]_i_1_n_0
+    SLICE_X85Y113        FDRE                                         r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[20]/R
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_fpga_1 rise edge)
+                                                     20.000    20.000 r  
+    PS7_X0Y0             PS7                          0.000    20.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[1]
+                         net (fo=1, routed)           0.905    20.906    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[1]
+    BUFGCTRL_X0Y17       BUFG (Prop_bufg_I_O)         0.077    20.983 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_1.FCLK_CLK_1_BUFG/O
+                         net (fo=569, routed)         1.445    22.427    bx71_linux_bd_i/dds_wave_capture_0/inst/clk_50m
+    SLICE_X85Y113        FDRE                                         r  bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[20]/C
+                         clock pessimism              0.241    22.668    
+                         clock uncertainty           -0.302    22.366    
+    SLICE_X85Y113        FDRE (Setup_fdre_C_R)       -0.514    21.852    bx71_linux_bd_i/dds_wave_capture_0/inst/div_cnt_reg[20]
+  -------------------------------------------------------------------
+                         required time                         21.852    
+                         arrival time                          -8.278    
+  -------------------------------------------------------------------
+                         slack                                 13.574    
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.075ns  (arrival time - required time)
+  Source:                 bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.first_q_reg[22]/C
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_1  {rise@0.000ns fall@10.000ns period=20.000ns})
+  Destination:            bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.i_pipe[6].pipe_reg[6][22]_srl5/D
+                            (rising edge-triggered cell SRL16E clocked by clk_fpga_1  {rise@0.000ns fall@10.000ns period=20.000ns})
+  Path Group:             clk_fpga_1
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (clk_fpga_1 rise@0.000ns - clk_fpga_1 rise@0.000ns)
+  Data Path Delay:        0.275ns  (logic 0.164ns (59.542%)  route 0.111ns (40.458%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.017ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.328ns
+    Source Clock Delay      (SCD):    1.023ns
+    Clock Pessimism Removal (CPR):    0.288ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_fpga_1 rise edge)
+                                                      0.000     0.000 r  
+    PS7_X0Y0             PS7                          0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[1]
+                         net (fo=1, routed)           0.310     0.310    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[1]
+    BUFGCTRL_X0Y17       BUFG (Prop_bufg_I_O)         0.026     0.336 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_1.FCLK_CLK_1_BUFG/O
+                         net (fo=569, routed)         0.687     1.023    bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/CLK
+    SLICE_X98Y112        FDRE                                         r  bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.first_q_reg[22]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X98Y112        FDRE (Prop_fdre_C_Q)         0.164     1.187 r  bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.first_q_reg[22]/Q
+                         net (fo=1, routed)           0.111     1.298    bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.first_q[22]
+    SLICE_X98Y111        SRL16E                                       r  bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.i_pipe[6].pipe_reg[6][22]_srl5/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_fpga_1 rise edge)
+                                                      0.000     0.000 r  
+    PS7_X0Y0             PS7                          0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[1]
+                         net (fo=1, routed)           0.337     0.337    bx71_linux_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[1]
+    BUFGCTRL_X0Y17       BUFG (Prop_bufg_I_O)         0.029     0.366 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_1.FCLK_CLK_1_BUFG/O
+                         net (fo=569, routed)         0.962     1.328    bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/CLK
+    SLICE_X98Y111        SRL16E                                       r  bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.i_pipe[6].pipe_reg[6][22]_srl5/CLK
+                         clock pessimism             -0.288     1.040    
+    SLICE_X98Y111        SRL16E (Hold_srl16e_CLK_D)
+                                                      0.183     1.223    bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.i_pipe[6].pipe_reg[6][22]_srl5
+  -------------------------------------------------------------------
+                         required time                         -1.223    
+                         arrival time                           1.298    
+  -------------------------------------------------------------------
+                         slack                                  0.075    
+
+
+
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clk_fpga_1
+Waveform(ns):       { 0.000 10.000 }
+Period(ns):         20.000
+Sources:            { bx71_linux_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[1] }
+
+Check Type        Corner  Lib Pin                   Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location       Pin
+Min Period        n/a     RAMB36E1/CLKARDCLK        n/a            2.170         20.000      17.830     RAMB36_X4Y20   bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0/CLKARDCLK
+Low Pulse Width   Slow    <encrypted_cellview>/CLK  n/a            0.854         10.000      9.146      SLICE_X98Y111  bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.i_pipe[6].pipe_reg[6][15]_srl5/CLK
+High Pulse Width  Slow    <encrypted_cellview>/CLK  n/a            0.854         10.000      9.146      SLICE_X98Y111  bx71_linux_bd_i/dds_compiler_0/U0/i_synth/i_dds/i_phase_out.del/opt_has_pipe.i_pipe[6].pipe_reg[6][15]_srl5/CLK
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_fpga_0
+  To Clock:  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+
+Setup :            0  Failing Endpoints,  Worst Slack        8.758ns,  Total Violation        0.000ns
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             8.758ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.proc_sync1_reg[41]/C
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2VIDCLK_I/data_sync_reg[0][41]/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Path Group:             clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (MaxDelay Path 10.000ns)
+  Data Path Delay:        1.082ns  (logic 0.398ns (36.771%)  route 0.684ns (63.229%))
+  Logic Levels:           0  
+  Timing Exception:       MaxDelay Path 10.000ns -datapath_only
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    SLICE_X54Y113                                     0.000     0.000 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.proc_sync1_reg[41]/C
+    SLICE_X54Y113        FDRE (Prop_fdre_C_Q)         0.398     0.398 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.proc_sync1_reg[41]/Q
+                         net (fo=1, routed)           0.684     1.082    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2VIDCLK_I/data_sync_reg[0][44]_0[41]
+    SLICE_X54Y116        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2VIDCLK_I/data_sync_reg[0][41]/D
+  -------------------------------------------------------------------    -------------------
+
+                         max delay                   10.000    10.000    
+    SLICE_X54Y116        FDRE (Setup_fdre_C_D)       -0.160     9.840    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2VIDCLK_I/data_sync_reg[0][41]
+  -------------------------------------------------------------------
+                         required time                          9.840    
+                         arrival time                          -1.082    
+  -------------------------------------------------------------------
+                         slack                                  8.758    
+
+
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+  To Clock:  clk_fpga_0
+
+Setup :            0  Failing Endpoints,  Worst Slack       11.956ns,  Total Violation        0.000ns
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             11.956ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.ipif_RdData_reg[20]/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Destination:            bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2PROCCLK_I/data_sync_reg[0][20]/D
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_fpga_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.468ns  (MaxDelay Path 13.468ns)
+  Data Path Delay:        1.437ns  (logic 0.433ns (30.132%)  route 1.004ns (69.868%))
+  Logic Levels:           0  
+  Timing Exception:       MaxDelay Path 13.468ns -datapath_only
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    SLICE_X66Y141                                     0.000     0.000 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.ipif_RdData_reg[20]/C
+    SLICE_X66Y141        FDRE (Prop_fdre_C_Q)         0.433     0.433 r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.ipif_RdData_reg[20]/Q
+                         net (fo=1, routed)           1.004     1.437    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2PROCCLK_I/in_data[20]
+    SLICE_X65Y120        FDRE                                         r  bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2PROCCLK_I/data_sync_reg[0][20]/D
+  -------------------------------------------------------------------    -------------------
+
+                         max delay                   13.468    13.468    
+    SLICE_X65Y120        FDRE (Setup_fdre_C_D)       -0.075    13.393    bx71_linux_bd_i/v_tc_hdmi/U0/U_VIDEO_CTRL/AXI4_LITE_INTERFACE.SYNC2PROCCLK_I/data_sync_reg[0][20]
+  -------------------------------------------------------------------
+                         required time                         13.393    
+                         arrival time                          -1.437    
+  -------------------------------------------------------------------
+                         slack                                 11.956    
+
+
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_fpga_1
+  To Clock:  clk_fpga_0
+
+Setup :            0  Failing Endpoints,  Worst Slack       18.848ns,  Total Violation        0.000ns
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             18.848ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/src_gray_ff_reg[3]/C
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_1  {rise@0.000ns fall@10.000ns period=20.000ns})
+  Destination:            bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/dest_graysync_ff_reg[0][3]/D
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_fpga_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            20.000ns  (MaxDelay Path 20.000ns)
+  Data Path Delay:        0.945ns  (logic 0.348ns (36.840%)  route 0.597ns (63.160%))
+  Logic Levels:           0  
+  Timing Exception:       MaxDelay Path 20.000ns -datapath_only
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    SLICE_X97Y101                                     0.000     0.000 r  bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/src_gray_ff_reg[3]/C
+    SLICE_X97Y101        FDRE (Prop_fdre_C_Q)         0.348     0.348 r  bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/src_gray_ff_reg[3]/Q
+                         net (fo=1, routed)           0.597     0.945    bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/async_path[3]
+    SLICE_X97Y102        FDRE                                         r  bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/dest_graysync_ff_reg[0][3]/D
+  -------------------------------------------------------------------    -------------------
+
+                         max delay                   20.000    20.000    
+    SLICE_X97Y102        FDRE (Setup_fdre_C_D)       -0.207    19.793    bx71_linux_bd_i/dds_cap_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_cdc_pntr.wr_pntr_cdc_inst/dest_graysync_ff_reg[0][3]
+  -------------------------------------------------------------------
+                         required time                         19.793    
+                         arrival time                          -0.945    
+  -------------------------------------------------------------------
+                         slack                                 18.848    
+
+
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_fpga_0
+  To Clock:  clk_fpga_1
+
+Setup :            0  Failing Endpoints,  Worst Slack        8.096ns,  Total Violation        0.000ns
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             8.096ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0_15_24_29/RAMB/CLK
+                            (rising edge-triggered cell RAMD32 clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_rd_b.gen_rd_b_synth_template.gen_nc_narrow_pipe.doutb_reg_reg[26]/D
+                            (rising edge-triggered cell FDRE clocked by clk_fpga_1  {rise@0.000ns fall@10.000ns period=20.000ns})
+  Path Group:             clk_fpga_1
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (MaxDelay Path 10.000ns)
+  Data Path Delay:        1.711ns  (logic 1.107ns (64.693%)  route 0.604ns (35.307%))
+  Logic Levels:           0  
+  Timing Exception:       MaxDelay Path 10.000ns -datapath_only
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    SLICE_X86Y116                                     0.000     0.000 r  bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0_15_24_29/RAMB/CLK
+    SLICE_X86Y116        RAMD32 (Prop_ramd32_CLK_O)
+                                                      1.107     1.107 r  bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_0_15_24_29/RAMB/O
+                         net (fo=1, routed)           0.604     1.711    bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_rd_b.gen_rd_b_synth_template.gen_nc_narrow_pipe.doutb_reg_reg0[26]
+    SLICE_X90Y116        FDRE                                         r  bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_rd_b.gen_rd_b_synth_template.gen_nc_narrow_pipe.doutb_reg_reg[26]/D
+  -------------------------------------------------------------------    -------------------
+
+                         max delay                   10.000    10.000    
+    SLICE_X90Y116        FDRE (Setup_fdre_C_D)       -0.193     9.807    bx71_linux_bd_i/dds_cfg_fifo/inst/gen_fifo.xpm_fifo_axis_inst/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_rd_b.gen_rd_b_synth_template.gen_nc_narrow_pipe.doutb_reg_reg[26]
+  -------------------------------------------------------------------
+                         required time                          9.807    
+                         arrival time                          -1.711    
+  -------------------------------------------------------------------
+                         slack                                  8.096    
+
+
+
+
+
+---------------------------------------------------------------------------------------------------
+Path Group:  **async_default**
+From Clock:  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+  To Clock:  clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+
+Setup :            0  Failing Endpoints,  Worst Slack       10.436ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.755ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             10.436ns  (required time - arrival time)
+  Source:                 bx71_linux_bd_i/rst_pix/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Destination:            bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[2]/PRE
+                            (recovery check against rising-edge clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            13.468ns  (clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@13.468ns - clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@0.000ns)
+  Data Path Delay:        2.246ns  (logic 0.484ns (21.554%)  route 1.762ns (78.446%))
+  Logic Levels:           1  (LUT1=1)
+  Clock Path Skew:        -0.322ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    1.411ns = ( 14.879 - 13.468 ) 
+    Source Clock Delay      (SCD):    1.745ns
+    Clock Pessimism Removal (CPR):    0.012ns
+  Clock Uncertainty:      0.172ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.338ns
+    Phase Error              (PE):    0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                      0.000     0.000 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       1.552     1.552    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -3.232    -1.680 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           1.597    -0.083    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.085     0.002 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        1.743     1.745    bx71_linux_bd_i/rst_pix/U0/slowest_sync_clk
+    SLICE_X106Y108       FDRE                                         r  bx71_linux_bd_i/rst_pix/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X106Y108       FDRE (Prop_fdre_C_Q)         0.379     2.124 r  bx71_linux_bd_i/rst_pix/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/Q
+                         net (fo=4, routed)           0.675     2.799    bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_n
+    SLICE_X106Y108       LUT1 (Prop_lut1_I0_O)        0.105     2.904 f  bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync[2]_i_1/O
+                         net (fo=3, routed)           1.087     3.991    bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync[2]_i_1_n_0
+    SLICE_X108Y84        FDPE                                         f  bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[2]/PRE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                     13.468    13.468 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000    13.468 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       1.386    14.854    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -2.915    11.939 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           1.454    13.393    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.077    13.470 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        1.409    14.879    bx71_linux_bd_i/rgb2dvi_tx_0/inst/pix_clk
+    SLICE_X108Y84        FDPE                                         r  bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[2]/C
+                         clock pessimism              0.012    14.891    
+                         clock uncertainty           -0.172    14.719    
+    SLICE_X108Y84        FDPE (Recov_fdpe_C_PRE)     -0.292    14.427    bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[2]
+  -------------------------------------------------------------------
+                         required time                         14.427    
+                         arrival time                          -3.991    
+  -------------------------------------------------------------------
+                         slack                                 10.436    
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.755ns  (arrival time - required time)
+  Source:                 bx71_linux_bd_i/rst_pix/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Destination:            bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[1]/PRE
+                            (removal check against rising-edge clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0  {rise@0.000ns fall@6.734ns period=13.468ns})
+  Path Group:             **async_default**
+  Path Type:              Removal (Min at Fast Process Corner)
+  Requirement:            0.000ns  (clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@0.000ns - clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise@0.000ns)
+  Data Path Delay:        0.844ns  (logic 0.186ns (22.044%)  route 0.658ns (77.956%))
+  Logic Levels:           1  (LUT1=1)
+  Clock Path Skew:        0.184ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    0.909ns
+    Source Clock Delay      (SCD):    0.720ns
+    Clock Pessimism Removal (CPR):    0.005ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                      0.000     0.000 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       0.597     0.597    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -1.150    -0.553 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.529    -0.024    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.002 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        0.718     0.720    bx71_linux_bd_i/rst_pix/U0/slowest_sync_clk
+    SLICE_X106Y108       FDRE                                         r  bx71_linux_bd_i/rst_pix/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X106Y108       FDRE (Prop_fdre_C_Q)         0.141     0.861 r  bx71_linux_bd_i/rst_pix/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/Q
+                         net (fo=4, routed)           0.295     1.156    bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_n
+    SLICE_X106Y108       LUT1 (Prop_lut1_I0_O)        0.045     1.201 f  bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync[2]_i_1/O
+                         net (fo=3, routed)           0.363     1.564    bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync[2]_i_1_n_0
+    SLICE_X106Y95        FDPE                                         f  bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[1]/PRE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_bx71_linux_bd_clk_wiz_hdmi_0 rise edge)
+                                                      0.000     0.000 r  
+    BUFGCTRL_X0Y16       BUFG                         0.000     0.000 r  bx71_linux_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
+                         net (fo=34080, routed)       0.864     0.864    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_in1
+    MMCME2_ADV_X1Y0      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -1.467    -0.603 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/mmcm_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.576    -0.027    bx71_linux_bd_i/clk_wiz_hdmi/inst/clk_out1_bx71_linux_bd_clk_wiz_hdmi_0
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     0.002 r  bx71_linux_bd_i/clk_wiz_hdmi/inst/clkout1_buf/O
+                         net (fo=2825, routed)        0.907     0.909    bx71_linux_bd_i/rgb2dvi_tx_0/inst/pix_clk
+    SLICE_X106Y95        FDPE                                         r  bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[1]/C
+                         clock pessimism             -0.005     0.904    
+    SLICE_X106Y95        FDPE (Remov_fdpe_C_PRE)     -0.095     0.809    bx71_linux_bd_i/rgb2dvi_tx_0/inst/rst_sync_reg[1]
+  -------------------------------------------------------------------
+                         required time                         -0.809    
+                         arrival time                           1.564    
+  -------------------------------------------------------------------
+                         slack                                  0.755    
+
+
+
+
+

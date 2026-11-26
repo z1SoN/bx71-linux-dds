@@ -1,0 +1,226 @@
+<ENTRY>
+{
+ "thisFile": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\sweep_product.hlsrun_cosim_summary",
+ "connectId": "",
+ "serverToken": "",
+ "timestamp": "0"
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_CmdStep",
+ "dateTimestamp": "11/26/26 15:08:48",
+ "timestampMillis": "1795676928488",
+ "buildStep": {
+  "cmdId": "846c5edc-cc7a-49fb-b334-af99c8b43f91",
+  "name": "vitis-run",
+  "logFile": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\logs\\sweep_product.steps.log",
+  "commandLine": "C:/AMDDesignTools/2026.2/Vitis/bin/unwrapped/win64.o/vitis-run.exe  --mode hls --config hls_config.cfg --work_dir sweep_product --cosim ",
+  "args": [
+   "--mode",
+   "hls",
+   "--config",
+   "hls_config.cfg",
+   "--work_dir",
+   "sweep_product",
+   "--cosim"
+  ],
+  "iniFiles": [],
+  "cwd": "C:\\Users\\USER\\Desktop\\bench_test\\hls"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Status",
+ "dateTimestamp": "11/26/26 15:08:48",
+ "timestampMillis": "1795676928489",
+ "status": {
+  "cmdId": "846c5edc-cc7a-49fb-b334-af99c8b43f91",
+  "state": "CS_RUNNING"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_FlowMetaData",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932091",
+ "buildSummary": {
+  "hardwarePlatform": "",
+  "hardwareDsa": "",
+  "platformDirectory": "",
+  "runtime": "",
+  "systemConfig": "",
+  "flow": "BF_RUN",
+  "target": "TT_HLS_RTL_COSIM",
+  "kernels": [
+   {
+    "base": {
+     "type": "KERNEL",
+     "name": "sweep_product",
+     "file": "",
+     "reports": [],
+     "uuid": ""
+    },
+    "sources": [
+     "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product.cpp"
+    ],
+    "psSources": [],
+    "cuNames": [],
+    "type": "HLS",
+    "frequency": 0,
+    "freqUnits": ""
+   }
+  ],
+  "toolVersion": "2026.2"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_SubCmdStep",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932092",
+ "buildStep": {
+  "cmdId": "4c23c752-a1b1-43cf-b964-515d8bf10b9e",
+  "name": "",
+  "logFile": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\hls\\hls.log",
+  "commandLine": "",
+  "args": [],
+  "iniFiles": [],
+  "cwd": "C:\\Users\\USER\\Desktop\\bench_test\\hls"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Status",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932093",
+ "status": {
+  "cmdId": "4c23c752-a1b1-43cf-b964-515d8bf10b9e",
+  "state": "CS_RUNNING"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932093",
+ "report": {
+  "path": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\hls\\sim\\report\\sweep_product_cosim.rpt",
+  "name": "",
+  "fileType": "TEXT",
+  "reportType": "HLS_COSIMULATION",
+  "cmdId": ""
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932094",
+ "report": {
+  "path": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\hls",
+  "name": "",
+  "fileType": "DIR",
+  "reportType": "HLS_DATAFLOW",
+  "cmdId": ""
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932094",
+ "report": {
+  "path": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\hls",
+  "name": "",
+  "fileType": "DIR",
+  "reportType": "HLS_FUNCTION_CALL_GRAPH_COSIM",
+  "cmdId": ""
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932095",
+ "report": {
+  "path": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\hls",
+  "name": "",
+  "fileType": "DIR",
+  "reportType": "HLS_TIMELINE_TRACE",
+  "cmdId": ""
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:08:52",
+ "timestampMillis": "1795676932095",
+ "report": {
+  "path": "C:/Users\\USER\\Desktop\\bench_test\\hls\\sweep_product\\hls",
+  "name": "",
+  "fileType": "DIR",
+  "reportType": "HLS_WAVE",
+  "cmdId": ""
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Status",
+ "dateTimestamp": "11/26/26 15:13:49",
+ "timestampMillis": "1795677229418",
+ "status": {
+  "cmdId": "4c23c752-a1b1-43cf-b964-515d8bf10b9e",
+  "state": "CS_PASSED"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Status",
+ "dateTimestamp": "11/26/26 15:13:49",
+ "timestampMillis": "1795677229529",
+ "status": {
+  "cmdId": "846c5edc-cc7a-49fb-b334-af99c8b43f91",
+  "state": "CS_PASSED"
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:13:49",
+ "timestampMillis": "1795677229530",
+ "report": {
+  "path": "",
+  "name": "",
+  "fileType": "HTML",
+  "reportType": "GLOBAL_RULECHECK_GUIDANCE",
+  "cmdId": ""
+ }
+}
+</ENTRY>
+<ENTRY>
+{
+ "type": "ET_Report",
+ "dateTimestamp": "11/26/26 15:13:49",
+ "timestampMillis": "1795677229530",
+ "report": {
+  "path": "",
+  "name": "",
+  "fileType": "BINARY_PROTOBUF",
+  "reportType": "GLOBAL_RULECHECK_GUIDANCE",
+  "cmdId": ""
+ }
+}
+</ENTRY>
