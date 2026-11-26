@@ -33,17 +33,24 @@ jobs:
 
       - name: Package and compress ready-to-flash SD image
         run: |
-          mkdir -p build/artifacts
-          sudo gzip -1 -c build/sd_image/bx71_ubuntu_v2.1.img > build/artifacts/bx71_ubuntu_v2.1.img.gz
-          cp build/sd_image/out/BOOT.BIN build/sd_image/out/zImage build/sd_image/out/devicetree.dtb build/sd_image/out/boot.scr build/artifacts/
-          for f in build/sd_image/out/u-boot.img build/sd_image/out/u-boot.itb; do
-            [ -f "$f" ] && cp "$f" build/artifacts/ || true
+          OUT="${RUNNER_TEMP}/bx71-artifacts"
+          mkdir -p "$OUT"
+          sudo gzip -1 -c build/sd_image/bx71_ubuntu_v2.1.img > "$OUT/bx71_ubuntu_v2.1.img.gz"
+          for f in BOOT.BIN u-boot.img u-boot.itb zImage devicetree.dtb boot.scr; do
+            if sudo test -f "build/sd_image/out/$f"; then
+              sudo cat "build/sd_image/out/$f" > "$OUT/$f"
+            fi
           done
-          ls -lh build/artifacts/
+          ls -lh "$OUT"
+          test -s "$OUT/bx71_ubuntu_v2.1.img.gz"
+          test -s "$OUT/BOOT.BIN"
+          test -s "$OUT/zImage"
+          test -s "$OUT/devicetree.dtb"
+          test -s "$OUT/boot.scr"
 
       - name: Upload ready-to-flash BX71 Ubuntu SD image artifact
         uses: actions/upload-artifact@v4
         with:
           name: bx71-7020-firstparty-ubuntu-sd
-          path: build/artifacts/
+          path: ${{ runner.temp }}/bx71-artifacts/
           retention-days: 14
