@@ -3,10 +3,10 @@
 # build_firstparty_ubuntu_sd.sh
 #
 # 在 GitHub Actions Ubuntu 22.04 或原生 Linux 主机上，100% 使用第一方上游开源源码
-# 构建 BX71-7020 V3 可直接烧录的 SD 卡镜像 (bx71_ubuntu_v2.1.img)：
+# 构建 BX71-7020 V3 可直接烧录的 SD 卡镜像 (bx71_ubuntu.img)：
 #   1. AMD/Xilinx 官方 linux-xlnx  (内核，内置 f_hid 512B / USB 全家桶 / YT8531 / UIO / CMA / FPGA Manager)
-#   2. AMD/Xilinx 官方 u-boot-xlnx (直接用从 bx71_linux.xsa 提取的 ps7_init_gpl.c 编译 SPL BOOT.BIN + u-boot.img)
-#      -> 无需专有 Vitis FSBL，且 bx71_linux.bit 独立放在 FAT32 分区，以后改 FPGA 逻辑直接覆盖文件即可！
+#   2. AMD/Xilinx 官方 u-boot-xlnx（用 linux/boot/ps7_init 中的初始化源码编译 SPL BOOT.BIN + u-boot.img）
+#      -> bx71_linux.bit 独立放在 FAT32 分区，PL 地址或中断变化时同步更新设备树。
 #   3. Canonical 官方 ubuntu-base-22.04.5-base-armhf.tar.gz (第一方 Ubuntu ARMv7 根文件系统)
 #   4. 开源标准 u-dma-buf 内核模块 (提供 /dev/udmabuf0 连续物理内存给 FPGA AXI DMA)
 #   5. 自动交叉编译并预装 bx71_linux.bit / .bit.bin + libbx71_hw.so + bx71_daemon + 开机自启 WebHID 服务
@@ -15,13 +15,22 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK_DIR="${WORK_DIR:-$REPO_ROOT/build/sd_image}"
+PL_RELEASE_DIR="${PL_RELEASE_DIR:-$REPO_ROOT/dist/bx71-7020-linux}"
 XLNX_TAG="${XLNX_TAG:-xilinx-v2024.2}"
 UBUNTU_TAR_URL="${UBUNTU_TAR_URL:-https://cdimage.ubuntu.com/ubuntu-base/releases/22.04/release/ubuntu-base-22.04.5-base-armhf.tar.gz}"
-IMG_PATH="$WORK_DIR/bx71_ubuntu_v2.1.img"
+IMG_PATH="$WORK_DIR/bx71_ubuntu.img"
 JOBS="${JOBS:-$(nproc)}"
 
 export ARCH=arm
 export CROSS_COMPILE=arm-linux-gnueabihf-
+
+# 设备树与两个 FPGA 文件应来自同一版 PL 交付包。
+for pl_file in bx71-linux-pl.dtsi bx71_linux.bit bx71_linux.bit.bin; do
+    if [ ! -s "$PL_RELEASE_DIR/$pl_file" ]; then
+        echo "缺少 PL 交付文件: $PL_RELEASE_DIR/$pl_file" >&2
+        exit 1
+    fi
+done
 
 echo "=== [0/7] 检查 Linux 构建依赖 ==="
 for cmd in git make arm-linux-gnueabihf-gcc mkimage dtc parted mkfs.vfat mkfs.ext4 curl qemu-arm-static cmake; do
@@ -80,16 +89,11 @@ make -C "$KDIR" xilinx_zynq_defconfig
 make -C "$KDIR" olddefconfig
 make -C "$KDIR" -j"$JOBS" zImage modules
 
-# 自动兼容 Linux 6.5+ (dts/xilinx/) 与旧版 (dts/) 目录
-if [ -d "$KDIR/arch/arm/boot/dts/xilinx" ]; then
-    DTS_DIR="$KDIR/arch/arm/boot/dts/xilinx"
-    DTB_TARGET="xilinx/bx71-7020-v3.dtb"
-else
-    DTS_DIR="$KDIR/arch/arm/boot/dts"
-    DTB_TARGET="bx71-7020-v3.dtb"
-fi
-cp "$REPO_ROOT/linux/dts/bx71-7020-v3.dts" "$DTS_DIR/"
-cp "$REPO_ROOT/linux/dts/bx71-linux-pl.dtsi" "$DTS_DIR/"
+# 当前 linux-xlnx 源码将 Zynq 设备树放在 xilinx 子目录。
+DTS_DIR="$KDIR/arch/arm/boot/dts/xilinx"
+DTB_TARGET="xilinx/bx71-7020.dtb"
+cp "$REPO_ROOT/linux/dts/bx71-7020.dts" "$DTS_DIR/"
+cp "$PL_RELEASE_DIR/bx71-linux-pl.dtsi" "$DTS_DIR/"
 make -C "$KDIR" "$DTB_TARGET"
 cp "$KDIR/arch/arm/boot/zImage" "$WORK_DIR/out/zImage"
 cp "$KDIR/arch/arm/boot/dts/$DTB_TARGET" "$WORK_DIR/out/devicetree.dtb"
@@ -126,7 +130,7 @@ cmake --build "$WORK_DIR/build_arm" -j"$JOBS"
 
 echo "=== [5/7] 生成 U-Boot 启动脚本 boot.scr (自动加载 bx71_linux.bit + zImage + devicetree.dtb) ==="
 cat > "$WORK_DIR/out/boot.cmd" << 'EOF'
-setenv bootargs "console=ttyPS0,115200 root=/dev/mmcblk0p2 rw rootwait earlycon uio_pdrv_genirq.of_id=generic-uio cma=64M"
+setenv bootargs "console=ttyPS0,115200 root=/dev/mmcblk0p2 rw rootwait earlycon uio_pdrv_genirq.of_id=generic-uio mem=480M cma=64M"
 if fatload mmc 0 0x01000000 bx71_linux.bit; then
     fpga loadb 0 0x01000000 ${filesize}
 fi
@@ -173,7 +177,7 @@ mount "${LOOPDEV}p2" "$WORK_DIR/mnt/root"
 
 # 写入 FAT32 启动分区（SPL BOOT.BIN + u-boot.img/itb + bx71_linux.bit + zImage + devicetree.dtb + boot.scr）
 cp "$WORK_DIR/out/BOOT.BIN" \
-   "$REPO_ROOT/dist/bx71-7020-linux/bx71_linux.bit" \
+   "$PL_RELEASE_DIR/bx71_linux.bit" \
    "$WORK_DIR/out/zImage" "$WORK_DIR/out/devicetree.dtb" "$WORK_DIR/out/boot.scr" \
    "$WORK_DIR/mnt/boot/"
 [ -f "$WORK_DIR/out/u-boot.img" ] && cp "$WORK_DIR/out/u-boot.img" "$WORK_DIR/mnt/boot/"
@@ -186,7 +190,7 @@ make -C "$KDIR" M="$WORK_DIR/src/u-dma-buf" INSTALL_MOD_PATH="$WORK_DIR/mnt/root
 
 # 预装 BX71 比特流、daemon 与自启脚本
 mkdir -p "$WORK_DIR/mnt/root/lib/firmware" "$WORK_DIR/mnt/root/opt/bx71/bin" "$WORK_DIR/mnt/root/opt/bx71/lib" "$WORK_DIR/mnt/root/opt/bx71/scripts"
-cp "$REPO_ROOT/dist/bx71-7020-linux/bx71_linux.bit.bin" "$WORK_DIR/mnt/root/lib/firmware/"
+cp "$PL_RELEASE_DIR/bx71_linux.bit.bin" "$WORK_DIR/mnt/root/lib/firmware/"
 cp "$WORK_DIR/build_arm/bx71_daemon" "$WORK_DIR/mnt/root/opt/bx71/bin/"
 cp "$WORK_DIR/build_arm/libbx71_hw.so" "$WORK_DIR/mnt/root/opt/bx71/lib/"
 cp "$REPO_ROOT/linux/scripts/setup_usb_hid.sh" "$REPO_ROOT/linux/scripts/setup_board.sh" "$WORK_DIR/mnt/root/opt/bx71/scripts/"

@@ -30,17 +30,29 @@ void fw_fft(std::vector<Complex> &x,bool inverse) {
         j^=bit;
         if (i<j) std::swap(x[i],x[j]);
     }
-    for (size_t len=2;len<=n;len*=2) {
-        double angle=(inverse?2:-2)*fw_pi/len;
-        Complex step(std::cos(angle),std::sin(angle));
-        for (size_t i=0;i<n;i+=len) {
+    // 同一级各组使用完全相同的旋转因子。只缓存前 512 个，避免随 FFT 长度分配新表。
+    // 更长的级仍每 512 点按绝对相位重置，保留原来的浮点运算次序。
+    Complex roots[512];
+    for (size_t len=2; len<=n; len*=2) {
+        const double angle=(inverse ? 2 : -2)*fw_pi/len;
+        const Complex step(std::cos(angle),std::sin(angle));
+        const size_t half=len/2, cached=std::min<size_t>(half,512);
+        roots[0]=1.0;
+        for (size_t k=1; k<cached; ++k) roots[k]=roots[k-1]*step;
+        for (size_t i=0; i<n; i+=len) {
             if (!(i&65535)) checkpoint();
-            Complex w(1,0);
-            for (size_t k=0;k<len/2;k++) {
-                // Re-anchor periodically to bound accumulated twiddle drift on long records.
-                if (k && !(k&511)) w=std::polar(1.,angle*k);
-                Complex a=x[i+k], b=x[i+k+len/2]*w;
-                x[i+k]=a+b; x[i+k+len/2]=a-b; w*=step;
+            auto butterfly = [&](size_t k, Complex w) {
+                const Complex a=x[i+k], b=x[i+k+half]*w;
+                x[i+k]=a+b;
+                x[i+k+half]=a-b;
+            };
+            for (size_t k=0; k<cached; ++k) butterfly(k,roots[k]);
+            for (size_t offset=cached; offset<half; offset+=512) {
+                Complex w=std::polar(1.,angle*offset);
+                for (size_t k=offset; k<offset+512; ++k) {
+                    butterfly(k,w);
+                    w*=step;
+                }
             }
         }
     }

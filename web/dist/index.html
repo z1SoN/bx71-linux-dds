@@ -3,294 +3,232 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BX71-7020 · DDS 1 MHz 数字回环 &amp; 连续扫频 WebHID 上位机</title>
+  <meta name="theme-color" content="#f6f8fa">
+  <title>BX71-7020 · Bench 测量工作台</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-title">BX71-7020 FPGA · DDS 1 MHz 回环 &amp; 扫频实验室</div>
-      <div class="brand-sub">Xilinx dds_compiler 50 MHz · Linux f_hid 512B WebHID · APx 双精度扫频引擎</div>
-    </div>
-    <div class="conn-bar">
-      <span id="connBadge" class="badge badge-idle">未连接</span>
-      <span id="fpsBadge" class="badge badge-meta">0.0 FPS</span>
-      <button id="btnWebHid" class="btn btn-primary" type="button">连接 USB (WebHID 512B)</button>
-      <button id="btnLocalRpc" class="btn btn-secondary" type="button">连接本机引擎 (/api/rpc)</button>
-      <button id="btnDisconnect" class="btn btn-danger" type="button" disabled>断开</button>
+  <header class="app-bar">
+    <strong class="app-name">BX71-7020</strong>
+    <span class="workspace-name">Bench 测量工作台</span>
+    <span id="engineStatus" class="engine-status" role="status">未连接</span>
+    <div class="connection-tools">
+      <button id="btnWebHid" type="button">连接 USB</button>
+      <button id="btnLocalRpc" type="button">连接本机引擎</button>
+      <button id="btnDisconnect" type="button" disabled>断开</button>
+      <button id="toolbarGenerator" type="button" role="switch" aria-checked="false" aria-label="DDS 发生器" disabled>GEN OFF</button>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <button id="tabDds" class="tab active" type="button" role="tab" aria-selected="true">
-      1. DDS 1 MHz 数字回环示波器 &amp; 实时频谱
-    </button>
-    <button id="tabSweep" class="tab" type="button" role="tab" aria-selected="false">
-      2. 连续扫频分析 (Log Chirp / Fast Sweep)
-    </button>
-  </nav>
+  <main class="bench" id="bench">
+    <aside id="signalPath" class="signal-pane" aria-labelledby="pathHeading">
+      <h2 class="band" id="pathHeading">信号路径设置</h2>
+      <details open>
+        <summary>输出配置</summary>
+        <dl class="config-readouts">
+          <div><dt>路径</dt><dd>片内数字回环</dd></div>
+          <div><dt>射频激励</dt><dd>随测量模式选择</dd></div>
+        </dl>
+      </details>
+      <details open>
+        <summary>输入配置</summary>
+        <dl class="config-readouts">
+          <div><dt>参考</dt><dd>CH1 · 激励</dd></div>
+          <div><dt>响应</dt><dd>CH2 · DUT</dd></div>
+          <div><dt>数据来源</dt><dd id="pathBackend">—</dd></div>
+        </dl>
+      </details>
+      <details open>
+        <summary>被测器件（DUT）</summary>
+        <label class="setting path-setting" for="rfDut"><span>片内路径</span>
+          <select id="rfDut"><option value="direct">直通</option><option value="delay8">8 点延时 / 半幅</option><option value="matrix" disabled>2 × 2 测试网络</option></select>
+        </label>
+      </details>
+      <details open>
+        <summary>接入</summary>
+        <dl class="config-readouts">
+          <div><dt>传输</dt><dd id="pathTransport">—</dd></div>
+          <div><dt>PL 版本</dt><dd id="pathVersion">—</dd></div>
+        </dl>
+      </details>
+    </aside>
 
-  <main class="workspace">
-    <!-- ==================== TAB 1: DDS LOOPBACK ==================== -->
-    <section id="panelDds" class="panel-grid">
-      <aside class="card controls">
-        <h2>DDS 信号发生器与采集参数</h2>
-
-        <div class="field">
-          <label for="waveSelect">输出波形（由官方 DDS 32 位相位实时派生）</label>
-          <select id="waveSelect">
-            <option value="SINE" selected>SINE · 正弦波（官方 16-bit 泰勒查找表）</option>
-            <option value="SQUARE">SQUARE · 方波（相位最高位 MSB 符号）</option>
-            <option value="TRIANGLE">TRIANGLE · 三角波（相位折叠线性斜坡）</option>
-            <option value="SAWTOOTH">SAWTOOTH · 锯齿波（相位直接有符号映射）</option>
-          </select>
+    <aside id="ioPane" class="io-pane" aria-label="发生器与分析仪">
+      <section class="instrument" aria-labelledby="genHeading">
+        <div class="instrument-head">
+          <h2 id="genHeading">发生器</h2>
+          <button type="button" id="duplexEdit" hidden>2 × 2 I/O</button>
+          <button id="generatorSwitch" class="gen-switch" type="button" role="switch" aria-checked="false" aria-label="DDS 发生器开关" disabled><span aria-hidden="true"></span><b>OFF</b></button>
         </div>
+        <form id="ddsForm">
+          <fieldset id="ddsFields" disabled>
+            <label class="setting" for="ddsWave"><span>波形</span><select id="ddsWave"><option value="SINE">正弦波</option><option value="SQUARE">方波</option><option value="TRIANGLE">三角波</option><option value="SAWTOOTH">锯齿波</option></select></label>
+            <label class="setting" for="ddsFrequency"><span>频率 (Hz)</span><input id="ddsFrequency" type="number" value="1000000" min="0.1" max="25000000" step="any" required></label>
+            <label class="setting" for="ddsGain"><span>振幅 (FS)</span><input id="ddsGain" type="number" value="0.8" min="0" max="1" step="any" required></label>
+            <button class="apply" type="submit">应用 DDS 设置</button>
+          </fieldset>
+        </form>
+        <p id="ddsStatus" class="io-status" role="status">DDS 已关闭。</p>
+      </section>
 
-        <div class="field">
-          <label for="freqInput">目标频率 f_out (Hz，最高 1,000,000 Hz)</label>
-          <div class="row-inline">
-            <input id="freqInput" type="number" min="1" max="1000000" step="1" value="1000000">
-            <span class="unit">Hz</span>
-          </div>
-          <input id="freqSlider" type="range" min="0" max="1000" value="1000">
-          <div class="preset-row">
-            <button class="chip" type="button" data-freq="1000" data-fs="1000000">1 kHz</button>
-            <button class="chip" type="button" data-freq="10000" data-fs="1000000">10 kHz</button>
-            <button class="chip" type="button" data-freq="100000" data-fs="10000000">100 kHz</button>
-            <button class="chip" type="button" data-freq="500000" data-fs="50000000">500 kHz</button>
-            <button class="chip" type="button" data-freq="1000000" data-fs="50000000">1 MHz</button>
-          </div>
-        </div>
+      <section class="instrument" aria-labelledby="analyzerHeading">
+        <div class="instrument-head"><h2 id="analyzerHeading">分析仪</h2></div>
+        <dl class="config-readouts" id="rfAnalyzerReadouts">
+          <div><dt>参考通道</dt><dd>CH1</dd></div>
+          <div><dt>被测通道</dt><dd>CH2</dd></div>
+          <div><dt>采样率</dt><dd id="anaRate">—</dd></div>
+          <div><dt>有效频点</dt><dd id="anaPoints">—</dd></div>
+          <div><dt>估计延时</dt><dd id="anaDelay">—</dd></div>
+          <div><dt>计算路径</dt><dd id="rfComputation">—</dd></div>
+        </dl>
+        <dl class="config-readouts" id="ddsAnalyzerReadouts" hidden>
+          <div><dt>采集输入</dt><dd>DDS 数字回环</dd></div>
+          <div><dt>采集格式</dt><dd id="captureFormat">int16 · FS</dd></div>
+          <div><dt>频谱计算</dt><dd id="spectrumSource">—</dd></div>
+          <div><dt>频格间隔</dt><dd id="spectrumBin">—</dd></div>
+          <div><dt>采样点对</dt><dd id="captureCount">—</dd></div>
+          <div><dt>两帧间跳过</dt><dd id="captureGap">—</dd></div>
+          <div id="comparisonRow" hidden><dt>同帧最大差</dt><dd id="comparisonValue">—</dd></div>
+        </dl>
+      </section>
+    </aside>
 
-        <div class="field">
-          <label for="gainSlider">数字幅度增益（Q1.15 定点缩放）：<strong id="gainLabel">0.80 FS (26214)</strong></label>
-          <input id="gainSlider" type="range" min="0.05" max="1.00" step="0.01" value="0.80">
-        </div>
-
-        <div class="field">
-          <label for="fsSelect">回环等效采样率 F_s（50 MHz / sample_div）</label>
-          <select id="fsSelect">
-            <option value="50000000" selected>50 MSPS (div=1 · 推荐 200kHz–1MHz)</option>
-            <option value="25000000">25 MSPS (div=2 · 奈奎斯特 12.5 MHz)</option>
-            <option value="10000000">10 MSPS (div=5 · 推荐 20kHz–200kHz)</option>
-            <option value="1000000">1 MSPS (div=50 · 推荐 1kHz–50kHz)</option>
-            <option value="48000">48 kSPS (div=1042 · 音频基带)</option>
-          </select>
-        </div>
-
-        <div class="field-2col">
-          <div class="field">
-            <label for="samplesSelect">单帧快照点数 N</label>
-            <select id="samplesSelect">
-              <option value="512">512 点 (3 包 HID)</option>
-              <option value="1024">1024 点 (5 包 HID)</option>
-              <option value="2048" selected>2048 点 (9 包 HID)</option>
-              <option value="4096">4096 点 (18 包 HID)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="loopbackSelect">采集输入通道</label>
-            <select id="loopbackSelect">
-              <option value="0" selected>0 · PL 内部 DDS 回环</option>
-              <option value="1">1 · 预留外部 ADC</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="toggles">
-          <label class="toggle"><input id="chkStream" type="checkbox" checked> 连续示波刷新 (~12 fps)</label>
-          <label class="toggle"><input id="chkTrigger" type="checkbox" checked> 上升沿过零触发锁相</label>
-        </div>
-
-        <div class="action-row">
-          <button id="btnApplyDds" class="btn btn-primary" type="button" disabled>下发 DDS 配置</button>
-          <button id="btnSingleCap" class="btn btn-secondary" type="button" disabled>单帧快照</button>
-        </div>
-
-        <div class="formula-box">
-          <div class="formula-title">物理映射实时核验</div>
-          <div id="formulaText" class="formula-body">
-            等待连接并下发 DDS 参数...
-          </div>
-        </div>
-      </aside>
-
-      <div class="viz-col">
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="metric-label">DDS 实际输出频率 / PINC</div>
-            <div id="mFreq" class="metric-val">--</div>
-            <div id="mPinc" class="metric-sub">PINC = --</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">每周期样点数 / 奈奎斯特</div>
-            <div id="mSpc" class="metric-val">--</div>
-            <div id="mNyquist" class="metric-sub">F_nyq = --</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">频谱主峰 (基波实测)</div>
-            <div id="mPeak" class="metric-val">--</div>
-            <div id="mVpp" class="metric-sub">Peak-to-Peak = --</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">DMA + 传输链路状态</div>
-            <div id="mLink" class="metric-val">--</div>
-            <div id="mFrame" class="metric-sub">Frame #0</div>
-          </div>
-        </div>
-
-        <div class="card chart-card">
-          <div class="chart-head">
-            <h3>时域数字波形示波器（int16 → ±1.0 Full-Scale）</h3>
-            <span id="timeMeta" class="chart-meta">窗口时长: --</span>
-          </div>
-          <canvas id="scopeCanvas" class="plot-canvas"></canvas>
-        </div>
-
-        <div class="card chart-card">
-          <div class="chart-head">
-            <h3>实时频谱图（Hann 窗 FFT · dBFS）</h3>
-            <span id="fftMeta" class="chart-meta">频率分辨率 Δf: --</span>
-          </div>
-          <canvas id="fftCanvas" class="plot-canvas"></canvas>
+    <section class="measure-pane" aria-labelledby="measureHeading">
+      <div class="band measure-head">
+        <h2 id="measureHeading">测量</h2>
+        <div class="pane-switches">
+          <button id="showPath" type="button" aria-controls="signalPath" aria-expanded="true">信号路径</button>
+          <button id="showIo" type="button" aria-controls="ioPane" aria-expanded="true">发生器 / 分析仪</button>
         </div>
       </div>
-    </section>
 
-    <!-- ==================== TAB 2: CONTINUOUS SWEEP ==================== -->
-    <section id="panelSweep" class="panel-grid hidden">
-      <aside class="card controls">
-        <h2>连续扫频参数（APx 双精度内核）</h2>
+      <nav class="measurement-nav" aria-label="测量模式" role="tablist">
+        <button id="modeMonitor" type="button" data-mode="monitor" role="tab" aria-selected="false" aria-controls="monitorView" tabindex="-1">监视器</button>
+        <button id="modeMeters" type="button" data-mode="meters" role="tab" aria-selected="false" aria-controls="monitorView" tabindex="-1">仪表</button>
+        <button id="modeLog" type="button" data-mode="log" role="tab" aria-selected="true" aria-controls="rfView">连续扫频</button>
+        <button id="modeStepped" type="button" data-mode="stepped" role="tab" aria-selected="false" aria-controls="rfView" tabindex="-1">步进扫频</button>
+        <button id="modeTransfer" type="button" data-mode="transfer" role="tab" aria-selected="false" aria-controls="rfView" tabindex="-1">传递函数</button>
+      </nav>
 
-        <div class="field">
-          <label for="sweepType">激励扫频模式</label>
-          <select id="sweepType">
-            <option value="1" selected>Log Chirp · 指数对数扫频（Farina 反卷积）</option>
-            <option value="2">Fast Sweep · 步进稳态多音扫频</option>
-          </select>
+      <section id="rfView" class="rf-view" role="tabpanel" aria-labelledby="modeLog">
+        <aside class="measure-setup" aria-label="测量参数与结果选择">
+          <form id="rfForm">
+            <div class="measure-action"><button id="rfRun" class="run-button" type="submit" disabled>▶ 开始</button><button id="rfStopRun" class="stop-button" type="button" hidden disabled>■ 停止</button></div>
+            <fieldset id="rfFields">
+              <label class="check-option"><input id="rfAppend" type="checkbox">保留已有数据</label>
+              <section id="rfRoutes" hidden>
+                <h3>测量路由</h3>
+                <label class="setting"><span>方式</span><select id="rfMatrix"><option value="0">单路激励</option><option value="1">2 × 2 矩阵</option></select></label>
+                <div id="rfSingle">
+                  <label class="setting"><span>输出</span><select id="rfOutput"><option value="1">OUT1</option><option value="2">OUT2</option></select></label>
+                  <label class="setting"><span>参考</span><select id="rfReference"><option value="1">IN1</option><option value="2">IN2</option><option value="0">发生器</option></select></label>
+                  <label class="setting"><span>响应</span><select id="rfResponse"><option value="2">IN2</option><option value="1">IN1</option><option value="0">双路</option></select></label>
+                </div>
+                <small id="rfRouteHint">未选输出在测量期间静音</small>
+              </section>
+              <h3>激励</h3>
+              <div class="setting"><span>信号</span><output id="rfStimulus">对数 Chirp</output></div>
+              <h3>频率范围</h3>
+              <div class="setting"><label for="rfStart">起始</label><div class="frequency-field"><input id="rfStart" type="number" min="0" value="0.1" step="any" required><select id="rfStartUnit" aria-label="起始频率单位"><option value="1">Hz</option><option value="1000">kHz</option><option value="1000000">MHz</option></select></div></div>
+              <div class="setting"><label for="rfStop">终止</label><div class="frequency-field"><input id="rfStop" type="number" min="0" value="25" step="any" required><select id="rfStopUnit" aria-label="终止频率单位"><option value="1">Hz</option><option value="1000">kHz</option><option value="1000000" selected>MHz</option></select></div></div>
+              <button id="rfHighPreset" class="rf-preset" type="button">快测 1–25 MHz</button>
+              <label class="setting" id="stepProfileRow" for="stepProfile" hidden><span>分析方式</span><select id="stepProfile">
+                <option value="flat" selected>三窗判稳</option><option value="fast">快速扫频</option>
+                <option value="average">三窗平均</option><option value="harmonics">判稳和谐波 H2–H5</option>
+              </select></label>
+              <label class="setting" for="rfPoints"><span>输出点数</span><input id="rfPoints" type="number" min="2" max="201" step="1" value="81" required></label>
+              <div id="rfTransferFields" hidden>
+                <h3>分析</h3>
+                <label class="setting" for="rfEstimator"><span>估计器</span><select id="rfEstimator"><option>H1</option><option>H2</option><option value="MagnitudeOnly">仅幅值</option></select></label>
+                <label class="setting" for="rfWelchFrames"><span>Welch 帧数</span><input id="rfWelchFrames" type="number" min="1" max="7" step="1" value="7"></label>
+                <div class="setting"><span>窗 / FFT</span><output>Hann / 4096</output></div>
+                <div class="setting"><span>重叠 / 对齐</span><output>50% / 无</output></div>
+              </div>
+            </fieldset>
+          </form>
+          <p class="measurement-status" id="rfStatus" role="status">连接仪器后可开始测量。</p>
+          <p id="rfMeasurementHint" class="measurement-hint"></p>
+          <div id="rfLiveProgress" class="rf-live-progress" hidden>
+            <progress id="rfPointProgress" aria-label="板端完成频点"></progress>
+            <p id="rfStageMetrics"></p>
+          </div>
+
+          <h3 id="rfResultsHeading">结果</h3>
+          <div id="rfResultList" class="result-list" role="group" aria-labelledby="rfResultsHeading"></div>
+        </aside>
+
+        <section class="result-desk" aria-labelledby="rfChartTitle">
+          <div class="band graph-head"><h3 id="rfChartTitle">增益响应</h3><select id="rfInspect" aria-label="读数路径" hidden></select><output id="rfResultSource"></output></div>
+          <div class="graph-tools">
+            <label><span>X</span><select id="rfChartUnit" aria-label="横轴频率单位"><option value="auto">自动</option><option value="1">Hz</option><option value="1000">kHz</option><option value="1000000">MHz</option></select></label>
+            <label><select id="rfChartScale" aria-label="横轴刻度"><option value="log">对数</option><option value="linear">线性</option></select></label>
+            <span id="rfYUnit" class="y-unit">Y · dB</span>
+            <label id="rfPhaseOption" hidden><select id="rfPhaseView" aria-label="相位范围"><option value="PhaseDeg">主值相位</option><option value="UnwrappedPhaseDeg">展开相位</option></select></label>
+            <button id="rfCursorToggle" type="button" aria-pressed="true" disabled>游标</button>
+            <button id="rfTableToggle" type="button" aria-pressed="false" disabled>点表</button>
+          </div>
+          <div id="rfPlotFrame" class="plot-frame">
+            <canvas id="rfCanvas" aria-label="射频测量曲线，使用左右方向键切换频点"></canvas>
+            <span id="rfEmpty">等待测量数据</span>
+          </div>
+          <div id="rfTableWrap" class="rf-table-wrap" hidden><table id="rfPointTable" aria-label="选中结果频点"></table></div>
+
+          <dl class="cursor-bar" aria-label="游标读数">
+            <div><dt>频率</dt><dd id="rfCursorFreq">—</dd></div>
+            <div><dt id="rfCursorValueName">增益</dt><dd id="rfCursorValue">—</dd></div>
+            <div><dt>采样率</dt><dd id="rfCursorRate">—</dd></div>
+            <div><dt>频段</dt><dd id="rfCursorBand">—</dd></div>
+            <div id="rfCursorDelayField" hidden><dt>频段延时</dt><dd id="rfCursorDelay">—</dd></div>
+          </dl>
+          <div id="rfFilmstrip" class="filmstrip" role="group" aria-label="结果预览"></div>
+          <div class="dataset-controls">
+            <button id="rfDatasetsToggle" type="button" aria-controls="rfDatasetsWrap" aria-expanded="true">数据集</button>
+            <button id="rfClear" type="button" disabled>清除</button>
+            <button id="rfCsv" type="button" disabled>导出 CSV</button>
+          </div>
+          <div id="rfDatasetsWrap" class="datasets-wrap">
+            <table id="rfDatasets" aria-label="测量数据集"><thead><tr><th scope="col">数据集</th><th scope="col">时间</th><th scope="col">来源</th><th scope="col">路径</th><th scope="col">频点</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+      </section>
+
+      <section id="monitorView" class="monitor-view" role="tabpanel" aria-labelledby="modeMonitor" hidden>
+        <div class="monitor-tools">
+          <select id="monitorInput" aria-label="监视通道" hidden><option value="both">双路叠加</option><option value="0">IN1</option><option value="1">IN2</option></select>
+          <button id="ddsCapture" type="button" disabled>单帧采集</button>
+          <button id="ddsMonitor" type="button" aria-pressed="false" disabled>开始连续监视</button>
+          <label hidden>分析 <select id="spectrumPrecision"><option value="Precise" selected>精密 FP64</option><option value="Preview">快速预览</option><option value="Compare">同帧对照</option></select></label>
+          <label hidden>分析窗 <select id="spectrumWindow"><option>Hann</option><option>Rectangular</option><option>AP-Equiripple</option><option value="Blackman-Harris AP">Blackman-Harris · AP 三项</option><option value="Blackman-Harris">Blackman-Harris · 四项</option><option>Flat Top</option></select></label>
+          <label>带宽 <select id="monitorBandwidth"><option value="0">Full (Fs/2)</option><option value="20000">20 kHz</option><option value="40000">40 kHz</option><option value="100000">100 kHz</option><option value="1000000">1 MHz</option><option value="5000000">5 MHz</option><option value="10000000">10 MHz</option><option value="25000000">25 MHz</option></select></label>
+          <label>帧长 <select id="ddsSamples"><option>512</option><option>1024</option><option selected>2048</option><option>4096</option></select></label>
+          <select id="triggerLane" aria-label="触发源"><option value="0">共用 IN1</option><option value="1">共用 IN2</option><option value="dual">独立触发</option></select>
+          <label>周期 <input id="cycle1" type="number" min="1" max="10" value="3" style="width:48px"></label>
+          <label id="cycle2Label" hidden>CH2 <input id="cycle2" type="number" min="1" max="10" value="3" style="width:48px"></label>
+          <label><input id="ddsTrigger" type="checkbox" checked> 过零触发</label>
+          <span id="pairLegend" hidden><b style="color:#087ca5">● IN1</b>　<b style="color:#c35d11">● IN2</b></span><span id="monitorStatus" role="status">开启 DDS 后可采集。</span>
         </div>
-
-        <div class="field-2col">
-          <div class="field">
-            <label for="swStart">起始频率 (Hz)</label>
-            <input id="swStart" type="number" min="10" max="20000" value="100">
-          </div>
-          <div class="field">
-            <label for="swStop">终止频率 (Hz)</label>
-            <input id="swStop" type="number" min="100" max="22000" value="10000">
-          </div>
+        <div class="monitor-plots">
+          <section><h3 class="band">时域波形</h3><canvas id="scopeCanvas" aria-label="DDS 时域波形"></canvas></section>
+          <section><h3 class="band">频谱</h3><canvas id="spectrumCanvas" aria-label="DDS 频谱"></canvas></section>
         </div>
-
-        <div class="field-2col">
-          <div class="field">
-            <label for="swDur">扫频时长 (s)</label>
-            <input id="swDur" type="number" min="0.1" max="5.0" step="0.05" value="0.35">
-          </div>
-          <div class="field">
-            <label for="swLevel">激励电平 (dBFS)</label>
-            <input id="swLevel" type="number" min="-60" max="-1" step="1" value="-20">
-          </div>
+        <div id="meterDesk" hidden>
+          <div class="monitor-tools"><select aria-label="待添加的仪表" id="meterChoice"></select><button id="meterAdd" type="button">＋ 添加仪表</button></div>
+          <div class="monitor-meters" id="meterGrid"></div>
         </div>
-
-        <div class="field-2col">
-          <div class="field">
-            <label for="swRate">采样率 (Hz)</label>
-            <select id="swRate">
-              <option value="48000" selected>48,000 Hz</option>
-              <option value="96000">96,000 Hz</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="swPoints">输出频点数</label>
-            <select id="swPoints">
-              <option value="81" selected>81 点（适合 512B HID 快速回传）</option>
-              <option value="121">121 点</option>
-              <option value="201">201 点</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="field-2col">
-          <div class="field">
-            <label for="swCh2Delay">Ch2 回环延时 (样点)</label>
-            <input id="swCh2Delay" type="number" min="0" max="1024" value="12">
-          </div>
-          <div class="field">
-            <label for="swCh2Gain">Ch2 回环增益 (dB)</label>
-            <input id="swCh2Gain" type="number" min="-40" max="0" step="0.5" value="-6.0">
-          </div>
-        </div>
-
-        <div class="action-row">
-          <button id="btnRunSweep" class="btn btn-primary" type="button" disabled>运行扫频数字回环</button>
-        </div>
-
-        <div class="formula-box">
-          <div class="formula-title">扫频物理原理</div>
-          <div class="formula-body">
-            1. Log Chirp 在全频带一次性注入平滑扫频信号，频域复数共轭逆滤波（PL `sweep_product` / CPU 双精度）还原脉冲响应 h(t)。<br>
-            2. Ch1 为零延时基准回环，Ch2 注入可控样点延时与衰减，可直接核验幅频精度、相频斜率（-360°·f·τ）与群延迟 τ。
-          </div>
-        </div>
-      </aside>
-
-      <div class="viz-col">
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="metric-label">Ch1 估计延时</div>
-            <div id="swMCh1Delay" class="metric-val">--</div>
-            <div id="swMCh1Ms" class="metric-sub">-- ms</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">Ch2 估计延时（核验值）</div>
-            <div id="swMCh2Delay" class="metric-val">--</div>
-            <div id="swMCh2Ms" class="metric-sub">-- ms</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">Ch2 中频实测增益</div>
-            <div id="swMCh2Gain" class="metric-val">--</div>
-            <div id="swMCh1Gain" class="metric-sub">Ch1 = -- dB</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">扫频耗时 / 频点数</div>
-            <div id="swMTime" class="metric-val">--</div>
-            <div id="swMPts" class="metric-sub">-- pts</div>
-          </div>
-        </div>
-
-        <div class="card chart-card">
-          <div class="chart-head">
-            <h3>幅频响应 Gain (dB) — Ch1 (青) vs Ch2 (橙)</h3>
-            <span id="swGainMeta" class="chart-meta">对数频率轴</span>
-          </div>
-          <canvas id="swGainCanvas" class="plot-canvas"></canvas>
-        </div>
-
-        <div class="card chart-card">
-          <div class="chart-head">
-            <h3>相位响应 / 群延迟 / 失真曲线</h3>
-            <div class="chart-tools">
-              <select id="swSubView">
-                <option value="RelativeToCh1" selected>相位 · RelativeToCh1 (Ch2-Ch1)</option>
-                <option value="Wrapped">相位 · Wrapped (±180°)</option>
-                <option value="Unwrapped">相位 · Unwrapped (展开相位)</option>
-                <option value="IrPeakAligned">相位 · IR Peak Aligned</option>
-                <option value="Excess">相位 · Excess (去除线性延时)</option>
-                <option value="GroupDelay">群延迟 · Group Delay (ms)</option>
-              </select>
-            </div>
-          </div>
-          <canvas id="swPhaseCanvas" class="plot-canvas"></canvas>
-        </div>
-      </div>
+      </section>
     </section>
   </main>
 
-  <footer class="log-bar">
-    <span class="log-label">协议事件日志</span>
-    <span id="logLine" class="log-line">就绪。插入 BX71 Linux USB 后点击「连接 USB (WebHID 512B)」，或本机运行 bx71_daemon --mode sim --tcp 17171 后点击「连接本机引擎」。</span>
-  </footer>
-
+  <footer class="status-bar"><span id="footerMode">连续扫频</span><span id="footerEvent" role="status">就绪。</span><span id="footerGenerator">DDS 关闭</span></footer>
   <script type="module" src="./app.js"></script>
+  <dialog id="duplexDialog" aria-label="双通道设置">
+    <form>
+      <h2>双通道数字回环</h2>
+      <div class="io-pair"></div>
+      <label><input type="checkbox" name="sync"> 应用时同步复位两路相位</label>
+      <p role="status"></p>
+      <div class="io-actions"><button type="button" id="duplexCancel">取消</button><button type="submit">应用设置</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

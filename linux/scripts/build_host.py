@@ -79,16 +79,16 @@ def main():
         hw_link += ["-lm", "-lpthread"]
     subprocess.run(hw_link, check=True, env=env)
 
-    # 2. Build bx71_daemon with self-contained linux/dsp/*.cpp
-    dsp_srcs = sorted((dsp_dir / "src").glob("*.cpp"))
-    daemon_srcs = [
-        linux_dir / "daemon/src/bx71_engine.cpp",
-        linux_dir / "daemon/src/hid_gadget.cpp",
-        linux_dir / "daemon/src/main.cpp",
-        *dsp_srcs,
-    ]
+    # 与 CMake 共用源码清单。测试程序、命令行入口和可选 FFTW 后端不属于引擎。
+    manifest = linux_dir / "daemon/sources.txt"
+    daemon_srcs = [linux_dir / name for name in manifest.read_text(encoding="utf-8").splitlines() if name]
+    daemon_srcs.extend([linux_dir / "daemon/src/hid_gadget.cpp", linux_dir / "daemon/src/main.cpp"])
     if args.fftw3:
         daemon_srcs.append(linux_dir / "daemon/src/fft_fftw3.cpp")
+    # 当前编译缓存用文件名做键。同名源文件必须在并行编译前报错，防止目标文件互相覆盖。
+    stems = [src.stem for src in hw_srcs + daemon_srcs]
+    if len(set(stems)) != len(stems):
+        sys.exit("Duplicate object name in host sources")
 
     daemon_incs = [
         "-I" + str(linux_dir / "libbx71_hw/include"),

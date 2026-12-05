@@ -73,8 +73,8 @@ J phase_pair(int mode, const Trace &left, const Trace &right, const J &settings)
             b = right.wire();
         } else if (mode == 1) {
             Trace l = left, r = right;
-            for (auto &v : l.y) v = angle(v);
-            for (auto &v : r.y) v = angle(v);
+            for (auto &v : l.y) v = chirp_wrapped(v);
+            for (auto &v : r.y) v = chirp_wrapped(v);
             a = l.wire();
             b = r.wire();
         } else if (mode == 3) {
@@ -87,6 +87,12 @@ J phase_pair(int mode, const Trace &left, const Trace &right, const J &settings)
                     delta.x.push_back(left.x[i]);
                     delta.y.push_back(right.y[j++] - left.y[i++]);
                 }
+            }
+            // APx Difference chooses the starting turn once, then preserves
+            // the complete slope, including any subsequent turns.
+            if (!delta.y.empty() && std::abs(delta.y.front()) > 180.) {
+                const double offset = std::copysign(360., delta.y.front());
+                for (double &phase : delta.y) phase -= offset;
             }
             b = delta.wire();
         } else {

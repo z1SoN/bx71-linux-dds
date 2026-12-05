@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * =============================================================================
+ * bx71-7020.dts — BX71-7020 V3 完整 Linux 设备树（初学者导读）
+ *
+ * 【什么是设备树 (Device Tree / .dts -> .dtb)？】
+ *   可以把它理解成“Linux 内核的硬件户口本”。ARM 芯片没有 PC 的 BIOS/ACPI 自动扫描，
+ *   内核启动时靠读取 devicetree.dtb 才知道：内存有多大、串口在哪个地址、USB 是主机还是从机、
+ *   FPGA 里放了哪些自定义 IP 核以及它们的中断号是多少。
+ *
+ * 本板硬件逐项映射（与 hardware/bx71_020_ps.tcl & build_bx71_linux.tcl 完全一致）：
+ *   - memory@0 : 512 MiB DDR3 (0x00000000 - 0x1FFFFFFF, 单颗 16-bit MT41K256M16)
+ *   - uart1    : MIO 48..49 -> Linux 串口终端 /dev/ttyPS0 (115200 bps)
+ *   - sdhci0   : MIO 40..45 -> TF 卡槽（板卡无卡检测引脚，故标 broken-cd + disable-wp）
+ *   - usb0     : MIO 28..39 + MIO 46 (USB3320 PHY 复位脚)，dr_mode="peripheral" 跑 512B WebHID
+ *   - amba_pl  : 包含 bx71-linux-pl.dtsi 中的全部 FPGA PL IP 节点 (UIO + J3)
+ * =============================================================================
+ */
+
+/dts-v1/;
+#include "zynq-7000.dtsi"
+
+/ {
+	model = "BX71-7020 V3 Linux DDS+WebHID+Sweep Analyzer";
+	compatible = "xlnx,zynq-7000";
+
+	aliases {
+		serial0 = &uart1;
+		mmc0 = &sdhci0;
+		spi0 = &qspi;
+	};
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x20000000>; /* 512 MiB DDR3 */
+	};
+
+	chosen {
+		bootargs = "console=ttyPS0,115200 root=/dev/mmcblk0p2 rw rootwait earlycon uio_pdrv_genirq.of_id=generic-uio mem=480M cma=64M";
+		stdout-path = "serial0:115200n8";
+	};
+
+	usb_phy0: phy0 {
+		compatible = "usb-nop-xceiv";
+		#phy-cells = <0>;
+		reset-gpios = <&gpio0 46 1>; /* MIO 46 active-low USB ULPI PHY reset */
+	};
+
+	/* Declare amba_pl bus required by bx71-linux-pl.dtsi (not defined in mainline zynq-7000.dtsi) */
+	amba_pl: amba_pl {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		compatible = "simple-bus";
+		ranges;
+	};
+};
+
+#include "bx71-linux-pl.dtsi"
+
+&clkc {
+	ps-clk-frequency = <33333333>;
+};
+
+&uart1 {
+	status = "okay";
+};
+
+&sdhci0 {
+	status = "okay";
+	broken-cd;
+	disable-wp;
+};
+
+&qspi {
+	status = "okay";
+	is-dual = <0>;
+	num-cs = <1>;
+};
+
+&usb0 {
+	status = "okay";
+	dr_mode = "peripheral"; /* Device mode for Linux ConfigFS f_hid 512B WebHID */
+	usb-phy = <&usb_phy0>;
+};

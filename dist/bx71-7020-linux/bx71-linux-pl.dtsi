@@ -1,78 +1,13 @@
-/*
- * Device Tree fragment for BX71-7020 V3 Linux PL (hardware/linux_pl/build_bx71_linux.tcl)
- *
- * Address & IRQ map (matches build_bx71_linux.tcl v2.1.0):
- *   0x43C00000 : sweep_product (UIO: "sweep_product")
- *   0x43C10000 : axi_dma_fft   (UIO: "axi_dma_fft", IRQ_F2P[0]=SPI 29 / GIC 61, IRQ_F2P[1]=SPI 30 / GIC 62)
- *   0x43C20000 : axi_vdma_hdmi (xilinx-vdma MM2S, IRQ_F2P[2]=SPI 31 / GIC 63)
- *   0x43C30000 : v_tc_hdmi     (xlnx,v-tc-6.1, IRQ_F2P[3]=SPI 32 / GIC 64)
- *   0x43C40000 : bx71_pl_ctrl  (UIO: "bx71_pl_ctrl", 50 MHz DDS PINC/Wave/Gain/CapLen + xfft/HDMI bridge)
- *   0x43C50000 : axi_dma_cap   (UIO: "axi_dma_cap", S2MM DDS loopback snapshot, IRQ_F2P[4]=SPI 33 / GIC 65)
- *
- * Kernel bootargs requirement for UIO:
- *   uio_pdrv_genirq.of_id=generic-uio cma=64M
- *
- * For USB 2.0 High-Speed WebHID Gadget (/dev/hidg0 via ConfigFS f_hid), ensure board DTS sets:
- *   &usb0 { dr_mode = "peripheral"; }; (or "otg" with USB ID floating/high for device mode)
+/* BX71 双路采集。控制寄存器、AWG、采集和测量前端按物理地址绑定 UIO。
+ * J3 像素与时序由面板服务直接驱动，不启动内核 DRM 扫描。
  */
-
 / {
     /* Contiguous CMA buffer for libbx71_hw (u-dma-buf driver) */
     udmabuf0 {
         compatible = "ikwzm,u-dma-buf";
         device-name = "udmabuf0";
-        size = <0x00400000>; /* 4 MiB (>= 2 MiB required by libbx71_hw) */
+        size = <0x00400000>; /* 4 MiB */
         sync-mode = <0>;     /* Cached mapping with explicit sync_for_device/cpu */
-    };
-
-    /* Fixed 74.25 MHz pixel clock reference for Xilinx DRM CRTC (derived by PL clk_wiz_hdmi) */
-    hdmi_pix_clk: hdmi_pix_clk {
-        compatible = "fixed-clock";
-        #clock-cells = <0>;
-        clock-frequency = <74250000>;
-    };
-
-    /* Simple Xilinx PL Display pipeline binding VDMA -> HDMI 720p60 */
-    drm_pl_disp: drm-pl-disp-drv {
-        compatible = "xlnx,pl-disp";
-        dmas = <&axi_vdma_hdmi 0>;
-        dma-names = "dma0";
-        xlnx,vformat = "RG24";
-        xlnx,bridge = <&v_tc_hdmi>;
-        clocks = <&hdmi_pix_clk>;
-        clock-names = "pxl_clk";
-
-        port@0 {
-            reg = <0>;
-            pl_disp_crtc: endpoint {
-                remote-endpoint = <&hdmi_panel_in>;
-            };
-        };
-    };
-
-    /* Fixed 1280x720@60Hz panel timing (BX71 V3 HDMI J2 has no DDC/HPD pins to FPGA) */
-    hdmi_fixed_panel: hdmi-panel {
-        compatible = "panel-dpi";
-        panel-timing {
-            clock-frequency = <74250000>;
-            hactive = <1280>;
-            vactive = <720>;
-            hfront-porch = <110>;
-            hsync-len = <40>;
-            hback-porch = <220>;
-            vfront-porch = <5>;
-            vsync-len = <5>;
-            vback-porch = <20>;
-            hsync-active = <1>;
-            vsync-active = <1>;
-            de-active = <1>;
-            pixelclk-active = <1>;
-        };
-        port {
-            hdmi_panel_in: endpoint {
-                remote-endpoint = <&pl_disp_crtc>;
-            };
-        };
     };
 };
 
@@ -80,48 +15,12 @@
     #address-cells = <1>;
     #size-cells = <1>;
 
-    sweep_product_0: sweep-product@43c00000 {
-        compatible = "generic-uio";
-        reg = <0x43c00000 0x10000>;
-        linux,uio-name = "sweep_product";
-    };
-
-    axi_dma_fft: axi-dma-fft@43c10000 {
+    axi_dma_awg: axi-dma-awg@43c10000 {
         compatible = "generic-uio";
         reg = <0x43c10000 0x10000>;
         interrupt-parent = <&intc>;
-        interrupts = <0 29 4>, <0 30 4>;
-        linux,uio-name = "axi_dma_fft";
-    };
-
-    axi_vdma_hdmi: dma@43c20000 {
-        compatible = "xlnx,axi-vdma-1.00.a";
-        reg = <0x43c20000 0x10000>;
-        #dma-cells = <1>;
-        xlnx,num-fstores = <3>;
-        xlnx,addrwidth = <32>;
-        xlnx,flush-fsync = <1>;
-        clocks = <&clkc 15>, <&clkc 15>, <&clkc 15>;
-        clock-names = "s_axi_lite_aclk", "m_axi_mm2s_aclk", "m_axis_mm2s_aclk";
-
-        dma-channel@43c20000 {
-            compatible = "xlnx,axi-vdma-mm2s-channel";
-            interrupt-parent = <&intc>;
-            interrupts = <0 31 4>;
-            xlnx,datawidth = <24>;
-            xlnx,device-id = <0>;
-            xlnx,genlock-mode = <0>;
-        };
-    };
-
-    v_tc_hdmi: v_tc@43c30000 {
-        compatible = "xlnx,v-tc-6.1";
-        reg = <0x43c30000 0x10000>;
-        interrupt-parent = <&intc>;
-        interrupts = <0 32 4>;
-        clocks = <&hdmi_pix_clk>, <&clkc 15>;
-        clock-names = "clk", "s_axi_aclk";
-        xlnx,generator;
+        interrupts = <0 29 4>;
+        linux,uio-name = "axi_dma_awg";
     };
 
     bx71_pl_ctrl_0: bx71-pl-ctrl@43c40000 {
@@ -136,5 +35,11 @@
         interrupt-parent = <&intc>;
         interrupts = <0 33 4>;
         linux,uio-name = "axi_dma_cap";
+    };
+
+    rf_loopback: rf-loopback@43c80000 {
+        compatible = "generic-uio";
+        reg = <0x43c80000 0x40000>;
+        linux,uio-name = "rf_loopback";
     };
 };

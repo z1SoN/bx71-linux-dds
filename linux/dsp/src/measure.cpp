@@ -1,10 +1,10 @@
 #include "measure_math.hpp"
+#include "rf_chirp.hpp"
 #include <functional>
 #include <map>
 #include <numeric>
 
 using namespace sweep_dsp;
-extern "C" int bx71_multiply(const double *input, double *output, unsigned count);
 
 void measure_fast(J &result, const Wave &input, const Wave &reference, int rate, const J &config,
     const FastPlan &plan, int delay);
@@ -88,20 +88,10 @@ std::pair<Wave, Wave> envelope(const Wave &samples, int rate, double start, doub
 }
 
 void multiply(const Spectrum &response, Spectrum &inverse, int from, int end) {
-    for (int offset = from; offset < end;) {
-        checkpoint();
-        const int count = std::min(32768, end - offset);
-        Wave rows(4 * count), answers(2 * count);
-        for (int i = 0; i < count; ++i) {
-            rows[4 * i] = response[offset + i].real();
-            rows[4 * i + 1] = response[offset + i].imag();
-            rows[4 * i + 2] = inverse[offset + i].real();
-            rows[4 * i + 3] = inverse[offset + i].imag();
-        }
-        if (bx71_multiply(rows.data(), answers.data(), count) != 0)
-            throw std::runtime_error("BX71 PL spectrum product failed.");
-        for (int i = 0; i < count; ++i) inverse[offset + i] = {answers[2 * i], answers[2 * i + 1]};
-        offset += count;
+    // 直接在反卷积缓冲中逐频格复乘，不再构造两份中间数组。
+    for (int k=from; k<end; ++k) {
+        if (!((k-from)&32767)) checkpoint();
+        inverse[k] *= response[k];
     }
 }
 
@@ -220,7 +210,7 @@ Wave phases(const Spectrum &linear, const Wave &freqs, double bin, int delay, in
         double pos = hz / bin;
         double value = (unwrap ? unwrapped : p) + std::clamp(pos - low, 0.0, 1.0) * angle(phase(low + 1) - p);
         if (mode != 0) value -= pos * (360.0 * delay / linear.size());
-        result.push_back(unwrap ? value : angle(value));
+        result.push_back(unwrap ? value : chirp_wrapped(value));
     }
     return result;
 }
@@ -246,8 +236,9 @@ J leakage_ratio(const Wave &driven, const Wave &leakage, const Wave &hz, int rat
     return trace(hz, values);
 }
 
-J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double start, double stop) {
-    Wave input = wave(request.at("Recorded")), reference = wave(request.at("Reference"));
+// 通用测量请求在入口处解码。RF 直接传入采集数组，同一频段的两个响应共用参考 FFT。
+J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double start, double stop,
+          Wave input, Wave reference, bx71::ChirpResponse *rf = nullptr, Spectrum *shared = nullptr) {
     int nx = static_cast<int>(reference.size()), ny = static_cast<int>(input.size());
     if (std::min(nx, ny) < 1024) throw InvalidSignal("Chirp excitation and response need at least 1024 samples.");
     if (std::max(nx, ny) > 4000000) throw std::runtime_error("Chirp exceeds the firmware sample limit.");
@@ -319,9 +310,13 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
         linear_correction.resize(half / 2 + 1);
         for (int k = 0; k <= half / 2; ++k) linear_correction[k] = external[2 * k];
     }
-    Spectrum x = spectrum(inverse_reference, n);
+    Spectrum local_reference;
+    Spectrum &x = shared ? *shared : local_reference;
+    if (x.empty()) {
+        x = spectrum(inverse_reference, n);
+        transform(x);
+    } else if (x.size() != size_t(n)) throw std::logic_error("Mismatched paired FFT length");
     Wave{}.swap(state_reference);
-    transform(x);
     Spectrum y = spectrum(input, n);
     transform(y);
     Spectrum h(n);
@@ -332,7 +327,7 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
     for (int k = kb; k <= ke; ++k) max_power = std::max(max_power, std::norm(x[k]));
     if (max_power <= 1e-18) throw InvalidSignal("The reference has no valid AC energy in the sweep band.");
     double min_mag = std::sqrt(max_power) * 1e-6;
-    bool legacy = type == 0;
+    bool ap_chirp = type == 0;
     double linear_dc = 0;
     Spectrum ref_ir;
     Wave reference_magnitude;
@@ -362,7 +357,7 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
             h[0] = n * linear_dc;
             linear_dc = 0;
         }
-        if (legacy) ref_ir.resize(n);
+        if (ap_chirp) ref_ir.resize(n);
         for (int k = 1; k <= half; ++k) {
             double mag = std::abs(x[k]);
             if (mag < min_mag) continue;
@@ -370,7 +365,7 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
             if (k <= lo) inverse_mag = std::min(inverse_mag, low_limit);
             else if (k > hi) inverse_mag = std::min(inverse_mag, high_limit);
             h[k] = (k % 2 ? -inverse_mag : inverse_mag) * std::conj(x[k]) / mag;
-            if (legacy) {
+            if (ap_chirp) {
                 ref_ir[k] = x[k] * h[k];
                 if (k < half) ref_ir[n - k] = std::conj(ref_ir[k]);
             }
@@ -388,11 +383,11 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
         reference_magnitude.resize(half + 1);
         for (int k = 0; k <= half; ++k) reference_magnitude[k] = std::abs(x[k]);
     }
-    Spectrum{}.swap(x);
+    Spectrum{}.swap(local_reference);
     if (!state_capture && type == 1 && cfg.value("ExtractHarmonics", true))
         harmonics = harmonic_impulse(reference, input, y, rate, cfg, start, stop);
     Spectrum{}.swap(y);
-    if (legacy) transform(ref_ir, true);
+    if (ap_chirp) transform(ref_ir, true);
     transform(h, true);
     Wave ir(n);
     int global = 0, found = 0, search = plan ? 0 : std::max(0, half - before);
@@ -406,7 +401,9 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
         if (i >= search && a > local) { local = a; found = i; }
     }
     Spectrum{}.swap(h);
-    if (top > 2 * local) { local = top; found = global; }
+    // AP 状态采集从零点前 50 ms 查找峰。即使窗外出现更强的早到分量，
+    // 也不可把窗外峰重新选为时延参考，或移动发布的时间原点。
+    if (!state_capture && top > 2 * local) { local = top; found = global; }
     if (local <= 1e-6 || local < 6 * std::sqrt(sum_sq / n))
         throw InvalidSignal("The reference and response have no valid correlated impulse peak.");
     int delay = plan ? (found <= half ? found : found - n) : found - half;
@@ -423,25 +420,36 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
         if (!state_capture && type == 1 && cfg.value("ExtractHarmonics", true) && harmonics.empty()) harmonics = ir;
         xtalk_ir = measure_excise(ir, found, offset, rate, stop, !state_capture);
     }
-    int first = std::max(-half, std::min(0, delay) - (plan ? static_cast<int>(std::ceil(rate * .010)) : before));
+    int first = state_capture ? search-half :
+        std::max(-half, std::min(0, delay) - (plan ? static_cast<int>(std::ceil(rate * .010)) : before));
     int last = half - 1;
     if (plan) {
         int tail = static_cast<int>(rate * std::clamp(cfg.value("ResponseTailMs", 350) / 1000., .1, 3.));
         last = std::min(last, std::max(0, delay) + tail);
     }
-    Wave displayed, times;
-    for (int i = first; i <= last; ++i) {
-        displayed.push_back(ir[plan ? (i + n) % n : half + i]);
-        times.push_back(i * 1000. / rate);
+    J result;
+    if (rf) {
+        // 直接保留原始刻度，不做 Base64 往返，也不计算未发布的能量曲线和群延迟。
+        rf->first = first;
+        rf->delay = delay;
+        rf->fractional = fractional;
+        rf->peak = local;
+        rf->impulse.assign(ir.begin()+half+first, ir.begin()+half+last+1);
+    } else {
+        Wave displayed, times;
+        for (int i = first; i <= last; ++i) {
+            displayed.push_back(ir[plan ? (i + n) % n : half + i]);
+            times.push_back(i * 1000. / rate);
+        }
+        result = {{"ImpulseResponse", packed(displayed)}, {"ImpulseTimeMs", packed(times)},
+                 {"EstimatedDelayMs", fractional * 1000 / rate}, {"EstimatedDelaySamples", delay},
+                 {"PeakImpulseValue", local}, {"SampleRate", rate}, {"WasClipping", clips},
+                 {"SourceDescription", request.value("SourceDescription", std::string())},
+                 {"EnergyTimeCurveDb", packed(energy(displayed))}, {"Acquired", packed(state_capture ? full_input : input)},
+                 {"Reference", packed(full_reference.empty() ? reference : full_reference)},
+                 {"PilotShiftPercent", request.value("PilotShiftPercent", J())},
+                 {"CrosstalkMode", 0}};
     }
-    J result{{"ImpulseResponse", packed(displayed)}, {"ImpulseTimeMs", packed(times)},
-             {"EstimatedDelayMs", fractional * 1000 / rate}, {"EstimatedDelaySamples", delay},
-             {"PeakImpulseValue", local}, {"SampleRate", rate}, {"WasClipping", clips},
-             {"SourceDescription", request.value("SourceDescription", std::string())},
-             {"EnergyTimeCurveDb", packed(energy(displayed))}, {"Acquired", packed(state_capture ? full_input : input)},
-             {"Reference", packed(full_reference.empty() ? reference : full_reference)},
-             {"PilotShiftPercent", request.value("PilotShiftPercent", J())},
-             {"CrosstalkMode", 0}};
     if (plan) measure_fast(result, input, reference, rate, cfg, *plan, delay);
     else {
         int origin = found >= search ? search : std::max(0, found - before);
@@ -449,15 +457,15 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
         int m = 2 * (half / 2), shift = std::clamp(peak_here - m / 2, 0, std::max(0, available - m));
         int use = std::min(available, m), slice_peak = peak_here - shift;
         Wave win = impulse_window(use, slice_peak);
-        bool need_group = !cfg.value("OpenLoop", false);
-        Spectrum gate(m), moment(need_group ? m : 0), ref_gate(legacy ? m : 0);
-        Spectrum ref_moment(need_group && legacy ? m : 0);
+        bool need_group = !rf && !cfg.value("OpenLoop", false);
+        Spectrum gate(m), moment(need_group ? m : 0), ref_gate(ap_chirp ? m : 0);
+        Spectrum ref_moment(need_group && ap_chirp ? m : 0);
         for (int i = 0; i < use; ++i) {
             int rel = i - slice_peak;
             double val = (ir[origin + shift + i] + linear_dc) * win[i];
             gate[i] = val;
             if (need_group) moment[i] = val * rel;
-            if (legacy && half + rel >= 0 && half + rel < n) {
+            if (ap_chirp && half + rel >= 0 && half + rel < n) {
                 double ref = ref_ir[half + rel].real() * win[i];
                 ref_gate[i] = ref;
                 if (need_group) ref_moment[i] = ref * rel;
@@ -465,17 +473,17 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
         }
         transform(gate);
         if (need_group) transform(moment);
-        if (legacy) transform(ref_gate);
-        if (legacy && need_group) transform(ref_moment);
+        if (ap_chirp) transform(ref_gate);
+        if (ap_chirp && need_group) transform(ref_moment);
         Spectrum{}.swap(ref_ir);
         Spectrum linear(m);
         double step = tau * slice_peak / m, lin_bin = static_cast<double>(rate) / m;
         for (int k = 0; k <= m / 2; ++k) {
             int xb = std::clamp(static_cast<int>(std::nearbyint(k * lin_bin / bin)), 0, half);
-            if (reference_magnitude[xb] < min_mag || (legacy && std::abs(ref_gate[k]) < 1e-6)) linear[k] = {missing_value, missing_value};
+            if (reference_magnitude[xb] < min_mag || (ap_chirp && std::abs(ref_gate[k]) < 1e-6)) linear[k] = {missing_value, missing_value};
             else {
                 Complex correction = state_capture ? linear_correction[k] : Complex(1.);
-                linear[k] = legacy ? gate[k] / ref_gate[k] : gate[k] * correction * std::polar(1.0, k * step);
+                linear[k] = ap_chirp ? gate[k] / ref_gate[k] : gate[k] * correction * std::polar(1.0, k * step);
             }
         }
         Wave{}.swap(reference_magnitude);
@@ -495,8 +503,12 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
             double hz = ordered[i], ex = excitation(hz), g = gain(hz), level = ex + g;
             data.push_back(point(hz, level, g + cal, level - base_level, phase[i], ex, std::isfinite(g)));
         }
+        if (rf) {
+            rf->points = std::move(data);
+            return {};
+        }
         result["ResponsePoints"] = std::move(data);
-        Wave freq = points == 0 ? grid(start, stop, lin_bin) : ordered;
+        Wave freq = points ? ordered : (state_capture ? covering_grid(start,stop,m,rate) : grid(start,stop,lin_bin));
         if (points == 0) {
             Wave gains, levels, relatives, dense_phase = phases(linear, freq, lin_bin, delay, mode);
             for (std::size_t i = 0; i < freq.size(); ++i) {
@@ -514,11 +526,11 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
             for (double hz : freq) {
                 int k = static_cast<int>(std::nearbyint(hz * m / rate));
                 double v = missing_value;
-                if (k > 0 && k < m / 2 && std::abs(gate[k]) > 1e-8 && (!legacy || std::abs(ref_gate[k]) > 1e-6)) {
+                if (k > 0 && k < m / 2 && std::abs(gate[k]) > 1e-8 && (!ap_chirp || std::abs(ref_gate[k]) > 1e-6)) {
                     // APx divides the ungated-origin time moment by the corrected gated spectrum.
                     double samples = state_capture
                         ? ((moment[k] + delay * 1.0 * gate[k]) / (gate[k] * linear_correction[k])).real()
-                        : delay + (moment[k] / gate[k]).real() - (legacy ? (ref_moment[k] / ref_gate[k]).real() : 0.);
+                        : delay + (moment[k] / gate[k]).real() - (ap_chirp ? (ref_moment[k] / ref_gate[k]).real() : 0.);
                     v = samples * 1000 / rate;
                 }
                 gd.push_back(v);
@@ -579,6 +591,25 @@ J channel(const J &request, const J &cfg, int rate, const FastPlan *plan, double
 }
 }
 
+std::array<bx71::ChirpResponse, 2> bx71::analyze_chirp_pair(
+    const J &config, int rate, const Wave &reference, Wave primary, Wave secondary)
+{
+    const double start = config.at("StartFrequencyHz"), stop = config.at("StopFrequencyHz");
+    if (config.at("ChirpType") != 1 || !(start > 0 && stop >= start && stop <= rate*.47) ||
+        config.value("ExtractHarmonics",true) || config.contains("LogChirpDcPrefixSamples") ||
+        (!secondary.empty() && secondary.size() != primary.size()))
+        throw std::invalid_argument("Expected paired RF log chirp");
+    std::array<ChirpResponse,2> outputs;
+    Spectrum shared;
+    channel(J::object(),config,rate,nullptr,start,stop,std::move(primary),reference,
+            &outputs[0],secondary.empty() ? nullptr : &shared);
+    if (!secondary.empty()) {
+        checkpoint();
+        channel(J::object(),config,rate,nullptr,start,stop,std::move(secondary),reference,&outputs[1],&shared);
+    }
+    return outputs;
+}
+
 J fw_measure(const J &request) {
     const J &config = request.at("Config");
     int rate = request.at("SampleRate").get<int>();
@@ -596,14 +627,18 @@ J fw_measure(const J &request) {
     if (!(start > 0 && stop >= start && stop <= rate * .47))
         throw std::runtime_error("The sweep band is invalid at the selected sample rate.");
     J reply = J::object();
-    reply["Primary"] = channel(request.at("Primary"), config, rate, type == 2 ? &plan : nullptr, start, stop);
+    auto analyze = [&](const J &data) {
+        return channel(data, config, rate, type == 2 ? &plan : nullptr, start, stop,
+                       wave(data.at("Recorded")), wave(data.at("Reference")));
+    };
+    reply["Primary"] = analyze(request.at("Primary"));
     reply["Secondary"] = nullptr;
     reply["SecondaryWarning"] = nullptr;
     const J null;
     const J &second = field(request, "Secondary", null);
     if (!second.is_null()) {
         try {
-            reply["Secondary"] = channel(second, config, rate, type == 2 ? &plan : nullptr, start, stop);
+            reply["Secondary"] = analyze(second);
         } catch (const InvalidSignal &e) {
             if (request.value("RequireSecondary", false)) throw;
             reply["SecondaryWarning"] = e.what();

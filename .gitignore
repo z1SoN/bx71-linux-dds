@@ -5,6 +5,7 @@
 /.Xil/
 /hardware/build_bx71_linux/
 /hardware/build_*/
+/hardware/pl_*/
 vivado*.jou
 vivado*.log
 vivado_featurestore.json
@@ -17,8 +18,13 @@ vivado_featurestore.json
 *.dll
 *.exe
 *.so
-_ide/logs
-_ide/.wsdata
+__pycache__/
+*.pyc
+_ide/
+linux/tests/remix_oracle/bin/
+linux/tests/remix_oracle/obj/
+linux/tests/ap_reference/monitor/bin/
+linux/tests/ap_reference/monitor/obj/
 .vitisWorkspace.json
 
 # Keep official dist/bx71-7020-linux deliverables needed by GitHub Actions

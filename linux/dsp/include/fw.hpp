@@ -11,7 +11,6 @@ using J = nlohmann::json;
 using Wave = std::vector<double>;
 constexpr double fw_pi = 3.14159265358979323846;
 extern "C" int bx71_poll(void);
-extern "C" int bx71_multiply(const double *, double *, unsigned);
 inline void checkpoint() {
     if (bx71_poll()) throw std::runtime_error("Measurement cancelled");
 }

@@ -3,27 +3,41 @@ import {
   controlReport,
   commandReport,
   parseHidReport,
-  WaveFrameAssembler,
   SweepJsonAssembler
 } from './hid-protocol.js';
 
-/* 直接复用 ADS1115_TestProject/web/dist/hid-transport.js 的 WebHID 传输层架构：
- *   - Promise 链串行写，确保心跳与用户命令不并发踩缓冲；
- *   - 先挂 inputreport 监听再发 START，防止首帧丢失；
- *   - 每 1 s 发 KEEPALIVE，断开先发 STOP，token 过滤迟到旧报告；
- *   - 内置 WaveFrameAssembler / SweepJsonAssembler 自动重组 512B 多包分片。
- */
+async function finishWithin(task, timeout) {
+  let timer;
+  try {
+    return await Promise.race([
+      task.then(() => true, () => false),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), timeout); })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ============================================================================
+ * hid-transport.js — 浏览器 WebHID 传输会话层（初学者导读）
+ *
+ * 复用 ADS1115_TestProject 的工业级 USB 会话防护模式，解决 4 个常见 USB 踩坑：
+ *   1. Promise 串行写队列 (this.writes)：浏览器不允许同时并发两次 sendReport()，
+ *      把心跳包和用户点击命令排成单队列顺序发送，绝不互相撞车；
+ *   2. 先挂 inputreport 监听再发 START：确保板卡回传的第 1 包 ACK 不会被漏掉；
+ *   3. 每 1 秒发 KEEPALIVE 心跳 + 断开先发 STOP：防止网页异常关闭后板卡一直空发数据；
+ *   4. 32 位随机 token：每次重连生成新编号，直接丢弃上一次连接遗留在 USB 缓冲里的旧包。
+ * ============================================================================ */
 export class HidConnection {
-  constructor(device, hid, { onWaveFrame, onSweepResult, onAck, onInvalid, onDisconnect }, token) {
+  constructor(device, hid, { onSweepResult, onRfPage, expectsSweepResult, onAck, onInvalid, onDisconnect }, token) {
     this.device = device;
     this.hid = hid;
-    this.callbacks = { onWaveFrame, onSweepResult, onAck, onInvalid, onDisconnect };
+    this.callbacks = { onSweepResult, onRfPage, expectsSweepResult, onAck, onInvalid, onDisconnect };
     this.token = token || (crypto.getRandomValues(new Uint32Array(1))[0] || 1);
     this.writes = Promise.resolve();
     this.active = false;
     this.timer = null;
     this.closeTask = null;
-    this.waveAsm = new WaveFrameAssembler();
     this.sweepAsm = new SweepJsonAssembler();
 
     this.onInput = event => {
@@ -34,12 +48,12 @@ export class HidConnection {
         if (msg.token !== this.token) return;
         if (msg.kind === 'ack') {
           this.callbacks.onAck?.(msg.ack);
-        } else if (msg.kind === 'wave_chunk') {
-          const frame = this.waveAsm.push(msg.chunk);
-          if (frame) this.callbacks.onWaveFrame?.(frame);
         } else if (msg.kind === 'sweep_chunk') {
+          if (this.callbacks.expectsSweepResult?.(msg.chunk.reqId) === false) return;
           const sweep = this.sweepAsm.push(msg.chunk);
           if (sweep) this.callbacks.onSweepResult?.(sweep);
+        } else if (msg.kind === 'rf_page') {
+          this.callbacks.onRfPage?.(msg.page);
         }
       } catch (err) {
         this.callbacks.onInvalid?.(err);
@@ -55,7 +69,7 @@ export class HidConnection {
     this.active = true;
     this.device.addEventListener('inputreport', this.onInput);
     this.hid.addEventListener('disconnect', this.onUnplug);
-    await this.write(controlReport(HID.start, this.token));
+    if (!await finishWithin(this.write(controlReport(HID.start, this.token)), 7000)) throw new Error('USB 启动报告超时或发送失败。');
     if (!this.active) throw new Error('HID 设备在启动时断开');
     this.timer = setInterval(() => {
       this.write(controlReport(HID.keepalive, this.token)).catch(err => this.failed(err));
@@ -76,6 +90,10 @@ export class HidConnection {
     return this.write(commandReport(text, this.token));
   }
 
+  forgetSweepResult(reqId) {
+    this.sweepAsm.discard(reqId);
+  }
+
   failed(error) {
     if (!this.active) return;
     clearInterval(this.timer);
@@ -90,10 +108,10 @@ export class HidConnection {
     this.device.removeEventListener('inputreport', this.onInput);
     this.hid.removeEventListener('disconnect', this.onUnplug);
     this.closeTask = (async () => {
-      await this.writes;
+      const drained = await finishWithin(this.writes, 1000);
       if (this.device.opened) {
-        try { await this.device.sendReport(0, controlReport(HID.stop, this.token)); } catch {}
-        try { await this.device.close(); } catch {}
+        if (drained) await finishWithin(Promise.resolve().then(() => this.device.sendReport(0, controlReport(HID.stop, this.token))), 1000);
+        await finishWithin(Promise.resolve().then(() => this.device.close()), 1000);
       }
     })();
     return this.closeTask;

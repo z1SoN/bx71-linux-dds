@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live action monitor for bx71_daemon (shows every AP Remix / local UI sweep step & PL IP call).
+"""Live action monitor for bx71_daemon (shows every AP Remix / local UI sweep step & filter call).
 
 Usage:
     python3 linux/scripts/monitor.py --unix /run/bx71/engine.sock

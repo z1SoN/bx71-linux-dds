@@ -74,6 +74,8 @@ extern "C" int bx71_job(const unsigned char *input, size_t size, unsigned char *
         const auto *nl = std::find(input, input + std::min(size, size_t(32)), '\n');
         if (nl == input + std::min(size, size_t(32))) throw std::invalid_argument("Missing operation");
         std::string op(reinterpret_cast<const char *>(input), nl - input);
+        // Windows 保存的回放文件常用 CRLF，与 TCP 入口接受同一种操作名。
+        if (!op.empty() && op.back()=='\r') op.pop_back();
         auto guard = [](int depth, J::parse_event_t, J &) {
             if (depth > 64) throw std::invalid_argument("Request is too deeply nested");
             return true;

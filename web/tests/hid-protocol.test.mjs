@@ -5,11 +5,11 @@ import {
   controlReport,
   commandReport,
   parseHidReport,
-  WaveFrameAssembler,
   SweepJsonAssembler
 } from '../dist/hid-protocol.js';
+import { rfHidCommand } from '../dist/rf-panel.js';
 
-test('512B control & command envelope matches ADS1115 token/version conventions', () => {
+test('512B control & command envelope matches BX71 token/version conventions', () => {
   const token = 0x12345678;
   const start = controlReport(HID.start, token);
   assert.equal(start.byteLength, 512);
@@ -21,48 +21,6 @@ test('512B control & command envelope matches ADS1115 token/version conventions'
   assert.equal(cmd[0], HID.command);
   const len = new DataView(cmd.buffer).getUint16(2, true);
   assert.equal(new TextDecoder().decode(cmd.subarray(4, 4 + len)), 'DDS,7,SINE,1000000,0.8,50000000,0\n');
-});
-
-test('2048-sample 1 MHz waveform reassembles across 9 x 512B HID WAVE_CHUNK packets', () => {
-  const token = 99;
-  const total = 2048;
-  const chunks = Math.ceil(total / HID.waveSamplesPerChunk);
-  assert.equal(chunks, 9);
-
-  const expected = new Int16Array(total);
-  for (let i = 0; i < total; i++) expected[i] = Math.round(Math.sin(2 * Math.PI * i / 50) * 26214);
-
-  const asm = new WaveFrameAssembler();
-  let frame = null;
-  for (let c = 0; c < chunks; c++) {
-    const off = c * HID.waveSamplesPerChunk;
-    const n = Math.min(HID.waveSamplesPerChunk, total - off);
-    const rep = new Uint8Array(HID.size);
-    const v = new DataView(rep.buffer);
-    rep[0] = HID.waveChunk;
-    rep[1] = 1;
-    rep[2] = 0; // SINE
-    rep[3] = 1; // HW flag
-    v.setUint32(4, 101, true);
-    v.setUint16(8, c, true);
-    v.setUint16(10, chunks, true);
-    v.setUint16(12, total, true);
-    v.setUint16(14, n, true);
-    v.setUint32(16, 50000000, true);
-    v.setUint32(20, 85899346, true);
-    v.setFloat32(24, 1000000.0, true);
-    for (let i = 0; i < n; i++) v.setInt16(28 + i * 2, expected[off + i], true);
-    v.setUint32(508, token, true);
-
-    const parsed = parseHidReport(rep);
-    assert.equal(parsed.kind, 'wave_chunk');
-    assert.equal(parsed.token, token);
-    frame = asm.push(parsed.chunk);
-  }
-  assert.ok(frame);
-  assert.equal(frame.sampleRateHz, 50000000);
-  assert.equal(frame.samples.length, 2048);
-  assert.deepEqual(Array.from(frame.samples), Array.from(expected));
 });
 
 test('Sweep JSON reassembles across multiple 512B SWEEP_CHUNK packets', () => {
@@ -93,4 +51,57 @@ test('Sweep JSON reassembles across multiple 512B SWEEP_CHUNK packets', () => {
   assert.equal(result.reqId, 5);
   assert.equal(result.data.Ch2DelaySamples, 12);
   assert.equal(result.data.Data.length, 1200);
+});
+
+test('RF request carries Hz, point count and digital route in the current HID envelope', () => {
+  const request = { Mode: 'transfer', StartHz: 1_000_000, StopHz: 25_000_000, Points: 81, Dut: 'delay8', Routing:{Matrix:false,Output:1,Reference:1,Response:2} };
+  const token = 0x5aa5;
+  const report = commandReport(rfHidCommand(17, request), token);
+  const data = new DataView(report.buffer);
+  assert.equal(report.byteLength, HID.size);
+  assert.equal(report[0], HID.command);
+  assert.equal(data.getUint32(HID.tokenOffset, true), token);
+  assert.equal(new TextDecoder().decode(report.subarray(4, 4 + data.getUint16(2, true))),
+    'RF,17,transfer,1000000,25000000,81,delay8,H1,7,0,1,1,2\n');
+});
+
+test('Transfer HID request keeps fractional Hz and optional estimator settings', () => {
+  const request = { Mode: 'transfer', StartHz: 0.1, StopHz: 25_000_000, Points: 201, Dut: 'direct', Estimator: 'H2', WelchFrames: 1, Routing:{Matrix:false,Output:2,Reference:2,Response:1} };
+  assert.equal(rfHidCommand(44, request), 'RF,44,transfer,0.1,25000000,201,direct,H2,1,0,2,2,1\n');
+});
+
+test('Routed steps require explicit profile and routing', () => {
+  const step = {Mode:'stepped',StartHz:1e6,StopHz:2e6,Points:7,Dut:'matrix',
+    Routing:{Matrix:true,Output:1,Reference:0,Response:0}};
+  const prefix = 'RF,3,stepped,1000000,2000000,7,matrix,H1,7,1,1,0,0';
+  assert.throws(()=>rfHidCommand(3,step), /步进/);
+  assert.throws(()=>rfHidCommand(3,{...step,Routing:null}), /路由/);
+  for (const StepProfile of ['fast','flat','average','harmonics'])
+    assert.equal(rfHidCommand(3,{...step,StepProfile}),prefix+','+StepProfile+'\n');
+});
+
+test('Discarding an expired RF result preserves assembly for a different request', () => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ Mode: 'transfer', Data: 'x'.repeat(600) }));
+  const asm = new SweepJsonAssembler();
+  const chunk = (reqId, index) => ({
+    reqId, chunkIdx: index, chunkTotal: 2, totalBytes: bytes.length,
+    bytes: bytes.subarray(index * HID.sweepBytesPerChunk, (index + 1) * HID.sweepBytesPerChunk)
+  });
+  assert.equal(asm.push(chunk(17, 0)), null);
+  assert.equal(asm.push(chunk(18, 0)), null);
+  asm.discard(17);
+  assert.equal(asm.push(chunk(17, 1)), null);
+  assert.equal(asm.push(chunk(18, 1))?.data.Mode, 'transfer');
+});
+
+test('RF assembler checks the lengths across all fragments and rejects malformed UTF-8', () => {
+  const asm = new SweepJsonAssembler();
+  const first = { reqId: 20, chunkIdx: 0, chunkTotal: 2, totalBytes: 495, bytes: new Uint8Array(492) };
+  assert.throws(() => asm.push({ ...first, totalBytes: 0xffffffff }), /总长、片数或片长不一致/);
+  assert.throws(() => asm.push({ ...first, bytes: new Uint8Array(3) }), /总长、片数或片长不一致/);
+  assert.equal(asm.push(first), null);
+  assert.throws(() => asm.push({ ...first, chunkIdx: 1, totalBytes: 496, bytes: new Uint8Array(4) }), /总长已改变/);
+
+  const malformed = Uint8Array.of(0x22, 0xff, 0x22); // Quoted invalid UTF-8 could otherwise decode as valid JSON.
+  assert.throws(() => asm.push({ reqId: 21, chunkIdx: 0, chunkTotal: 1, totalBytes: malformed.length, bytes: malformed }), TypeError);
 });

@@ -1,3 +1,14 @@
+/* ============================================================================
+ * server.mjs — 零依赖本地静态网页服务 + 本机联调 RPC 反向代理
+ *
+ * 为什么不能直接双击打开 index.html？
+ *   Chrome/Edge 的 WebHID API 仅在安全上下文 (https:// 或 http://127.0.0.1) 下开放，
+ *   且要求响应头携带 Permissions-Policy: hid=(self)。
+ *   - 实板 USB 模式下：本服务只负责把 web/dist/ 里的 HTML/CSS/JS 送给浏览器，所有实时波形
+ *     由浏览器直接通过 WebHID 经 USB 线与 BX71 通信，不经过 Node.js；
+ *   - 无板联调模式下：/api/rpc 接口把浏览器请求封装成 [4字节小端长度 + "op\njson"] 转发给
+ *     本机 bx71_daemon --tcp 17171，实现同一套网页界面无缝切换真机/仿真。
+ * ============================================================================ */
 import http from 'node:http';
 import net from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -18,7 +29,7 @@ const types = {
   '.json': 'application/json; charset=utf-8'
 };
 
-function callLocalDaemon(op, payloadJson) {
+function callLocalDaemon(op, payloadJson, signal) {
   return new Promise((resolve, reject) => {
     const sock = net.createConnection({ host: '127.0.0.1', port: daemonPort });
     const raw = Buffer.from(`${op}\n${payloadJson}`, 'utf-8');
@@ -27,8 +38,23 @@ function callLocalDaemon(op, payloadJson) {
     let chunks = [];
     let expected = null;
     let total = 0;
+    let settled = false;
 
-    sock.setTimeout(30000);
+    function finish(error, result) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      signal.removeEventListener('abort', abort);
+      sock.destroy();
+      if (error) reject(error);
+      else resolve(result);
+    }
+    const abort = () => finish(new Error('Browser RPC request closed'));
+    const limit = ['rf_begin', 'rf_poll', 'rf_cancel'].includes(op) ? 7500 : 30000;
+    const deadline = setTimeout(() => finish(new Error('Daemon RPC deadline elapsed')), limit);
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+
     sock.on('connect', () => sock.write(Buffer.concat([hdr, raw])));
     sock.on('data', buf => {
       chunks.push(buf);
@@ -40,12 +66,11 @@ function callLocalDaemon(op, payloadJson) {
         total = chunks[0].length;
       }
       if (expected !== null && total >= expected) {
-        sock.end();
-        resolve(Buffer.concat(chunks).subarray(0, expected).toString('utf-8'));
+        finish(null, Buffer.concat(chunks).subarray(0, expected).toString('utf-8'));
       }
     });
-    sock.on('timeout', () => { sock.destroy(); reject(new Error('Daemon RPC timeout')); });
-    sock.on('error', err => reject(err));
+    sock.on('error', err => finish(err));
+    sock.on('close', () => finish(new Error('Daemon closed before the complete RPC reply')));
   });
 }
 
@@ -57,8 +82,10 @@ const server = http.createServer(async (req, res) => {
       const bodyChunks = [];
       for await (const c of req) bodyChunks.push(c);
       const body = Buffer.concat(bodyChunks).toString('utf-8') || '{}';
+      const client = new AbortController();
+      res.once('close', () => client.abort());
       try {
-        const reply = await callLocalDaemon(op, body);
+        const reply = await callLocalDaemon(op, body, client.signal);
         if (reply.startsWith('!BX71ERROR')) {
           res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' })
             .end(JSON.stringify({ error: reply.slice(11).trim() }));
@@ -67,6 +94,7 @@ const server = http.createServer(async (req, res) => {
             .end(reply);
         }
       } catch (err) {
+        if (res.destroyed) return;
         res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' })
           .end(JSON.stringify({ error: `未连接到本机 bx71_daemon (127.0.0.1:${daemonPort}): ${err.message}` }));
       }

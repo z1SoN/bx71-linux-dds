@@ -19,8 +19,9 @@ Wave measure_harmonic_reference(const Wave &reference, int acquired, int rate, c
     double external_fade = time(f2);
     double internal_fade = time(std::max(f2, std::min(rate * .5 / 1.1, f2 * orders)));
     double internal_end = time(std::min(rate * .5, f3 * orders));
-    int external_count = std::max(2048, static_cast<int>(std::nearbyint(duration * rate)));
-    int internal_count = static_cast<int>(std::round(internal_end * rate));
+    const ChirpSpan drive(rate,0,duration,external_fade);
+    const ChirpSpan inverse(rate,0,internal_end,internal_fade);
+    const int external_count = drive.count, internal_count = inverse.count;
     if ((!state_reference && internal_count <= external_count) || external_count > static_cast<int>(reference.size()))
         return {};
     auto fade = [](double t, double begin, double end) {
@@ -40,8 +41,8 @@ Wave measure_harmonic_reference(const Wave &reference, int acquired, int rate, c
         double t = static_cast<double>(i) / rate;
         double sample = std::sin(coefficient * (std::exp(t / period) - 1));
         if (eq) sample *= peak_gain(curve.gain(hz));
-        if (i < external_count) original[i] = sample * fade(t, external_fade, duration);
-        if (i < internal_count) extended[i] = sample * fade(t, internal_fade, internal_end);
+        if (i < external_count) original[i] = sample * (i < drive.tail_start ? 1. : fade(t, external_fade, duration));
+        if (i < internal_count) extended[i] = sample * (i < inverse.tail_start ? 1. : fade(t, internal_fade, internal_end));
     }
     auto onset = std::find_if(reference.begin(), reference.end(), [](double v) { return v != 0.; });
     int first = static_cast<int>(onset - reference.begin());
@@ -162,8 +163,8 @@ J harmonic_point(double hz, double level, double ratio_db, bool valid) {
 void measure_harmonics(J &result, const Wave &ir, int peak, int length, int raw_length, int rate, const J &cfg,
     double start, double stop, const Spectrum &linear, const std::function<double(double)> &excitation) {
     double f1 = std::clamp(start, 5., rate * .40), f2 = std::max(f1 + 10, stop);
-    bool legacy = cfg.value("ChirpType", 0) == 0;
-    double end_hz = legacy ? std::min(rate * .49, f2 * 1.05) : std::min(rate * .5, f2 * 1.1);
+    bool ap_chirp = cfg.value("ChirpType", 0) == 0;
+    double end_hz = ap_chirp ? std::min(rate * .49, f2 * 1.05) : std::min(rate * .5, f2 * 1.1);
     double duration = std::clamp(cfg.value("DurationSeconds", 1.), .1, 15.);
     if (end_hz / f1 < 2.2) return;
     double possible = std::pow(end_hz / f1, length / (2 * duration * rate)) - .25;

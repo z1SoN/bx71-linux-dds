@@ -1,3 +1,24 @@
+/* ============================================================================
+ * bx71_hw_linux.c — Zynq-7020 Linux 真实硬件后端（UIO 寄存器映射 + 物理 DMA 内存）
+ *
+ * 物理工作机制：
+ *   1. 按物理基地址匹配 UIO，先验证版本与能力字再操作 DMA。
+ *   2. 数据面（Data Plane）：
+ *      FPGA 的 AXI DMA 只能读写“物理地址连续”的 DDR3 内存，不认 Linux 虚拟地址。
+ *      本后端支持两种连续物理内存来源：
+ *        - 优先：u-dma-buf (/dev/udmabuf0) 分配的 CMA 连续内存 + 显式 Cache 刷写；
+ *        - 回退：通过 bootargs mem=480M 在 512 MiB DDR3 顶端预留 32 MiB 物理区
+ *                (0x1E00_0000 .. 0x1FFF_FFFF)，用 /dev/mem + O_SYNC 非缓存映射直接共享，
+ *                CPU 写入立即落 DDR3、DMA 写入立即可见，完全消除 Cache 一致性隐患。
+ *   3. 内存屏障（dma_barrier -> ARM "dsb sy"）：
+ *      防止 Cortex-A9 乱序发射把“启动 DMA 寄存器写”排到“数据写 DDR”之前。
+ * ============================================================================ */
+
+#ifdef __linux__
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#endif
 #include "bx71_hw_internal.h"
 
 #ifndef __linux__
@@ -9,8 +30,10 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
 }
 #else
 
-#define _GNU_SOURCE
+#include "pair_ring.h"
 #include <dirent.h>
+#include <math.h>
+#include <sys/file.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -26,26 +49,10 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
 #define CTRL_MAGIC          0x00u
 #define CTRL_VERSION        0x04u
 #define CTRL_CAPS           0x08u
-#define CTRL_FFT_CFG_DATA   0x0Cu
-#define CTRL_FFT_CFG_CTRL   0x10u
-#define CTRL_HDMI_CTRL      0x14u
-#define CTRL_STATUS         0x18u
-#define CTRL_DDS_PINC       0x20u
-#define CTRL_DDS_CTRL       0x24u
+#define CTRL_CONFIG_WORD       0x20u
 #define CTRL_DDS_SAMPLE_DIV 0x28u
 #define CTRL_CAP_LEN        0x2Cu
 #define CTRL_CAP_CTRL       0x30u
-
-/* sweep_product HLS (0x43C0_0000) register offsets */
-#define PROD_AP_CTRL      0x00u
-#define PROD_IN_LO        0x10u
-#define PROD_IN_HI        0x14u
-#define PROD_OUT_LO       0x1Cu
-#define PROD_OUT_HI       0x20u
-#define PROD_COUNT        0x28u
-#define AP_START          0x01u
-#define AP_DONE           0x02u
-#define AP_IDLE           0x04u
 
 /* Xilinx AXI DMA Simple Mode (0x43C1_0000) register offsets */
 #define DMA_MM2S_DMACR    0x00u
@@ -54,8 +61,6 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
 #define DMA_MM2S_LENGTH   0x28u
 #define DMA_S2MM_DMACR    0x30u
 #define DMA_S2MM_DMASR    0x34u
-#define DMA_S2MM_DA       0x48u
-#define DMA_S2MM_LENGTH   0x58u
 
 #define DMA_CR_RS         (1u << 0)
 #define DMA_CR_RESET      (1u << 2)
@@ -65,12 +70,8 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
 #define DMA_SR_IOC_IRQ    (1u << 12)
 #define DMA_SR_ERR_MASK   0x00000770u
 
-/* Buffer partitioning inside a >= 2 MiB u-dma-buf region:
- *   [0x000000 .. 0x0FFFFF] 1 MiB input  (max 32768 * 32B = 1 MiB for product, or 16384 * 8B = 128 KiB for xfft)
- *   [0x100000 .. 0x17FFFF] 512 KiB output (max 32768 * 16B = 512 KiB for product, or 128 KiB for xfft) */
 #define DMA_IN_OFFSET     0x000000u
-#define DMA_OUT_OFFSET    0x100000u
-#define DMA_MIN_BYTES     0x180000u
+#define DMA_MIN_BYTES (BX71_RF_MAX_SAMPLES * sizeof(int32_t))
 
 typedef struct {
     int fd;
@@ -80,16 +81,21 @@ typedef struct {
 
 typedef struct {
     pthread_mutex_t lock;
+    pthread_mutex_t rf_lock;
     uio_dev_t ctrl;
-    uio_dev_t product;
-    uio_dev_t dma_fft;
+    uio_dev_t feed;
     uio_dev_t dma_cap;
+    uio_dev_t rf;
     int dmabuf_fd;
     uint8_t *dmabuf_virt;
     uint32_t dmabuf_phys;
     size_t dmabuf_size;
     char dmabuf_name[64];
     int use_cache_sync;
+    volatile uint32_t *ring;
+    int ring_active;
+    uint64_t consumed, produced;
+    bx71_capture_info_t capture;
     uint32_t caps_flags;
     uint32_t pl_version;
 } linux_hw_t;
@@ -142,11 +148,11 @@ static int write_sysfs_str(const char *path, const char *val)
     return n > 0 ? 0 : -1;
 }
 
-static int open_uio_by_name(const char *env_key, const char *target_name, uio_dev_t *out)
+static int open_uio(const char *env_key, uint32_t address, uio_dev_t *out)
 {
     out->fd = -1;
     out->regs = NULL;
-    out->map_size = 0x10000u;
+    out->map_size = address == 0x43c80000u ? 0x40000u : 0x10000u;
 
     char dev_path[128] = {0};
     const char *env = getenv(env_key);
@@ -159,9 +165,9 @@ static int open_uio_by_name(const char *env_key, const char *target_name, uio_de
         while ((ent = readdir(dir)) != NULL) {
             if (strncmp(ent->d_name, "uio", 3) != 0) continue;
             char name_path[256], name_val[128];
-            snprintf(name_path, sizeof(name_path), "/sys/class/uio/%s/name", ent->d_name);
+            snprintf(name_path, sizeof(name_path), "/sys/class/uio/%s/maps/map0/addr", ent->d_name);
             if (read_sysfs_str(name_path, name_val, sizeof(name_val)) == 0 &&
-                strcmp(name_val, target_name) == 0) {
+                strtoul(name_val, NULL, 0) == address) {
                 snprintf(dev_path, sizeof(dev_path), "/dev/%s", ent->d_name);
                 char size_path[256], size_val[64];
                 snprintf(size_path, sizeof(size_path), "/sys/class/uio/%s/maps/map0/size", ent->d_name);
@@ -220,30 +226,12 @@ static void dmabuf_sync_to_device(linux_hw_t *st, uint32_t offset, uint32_t size
     dma_barrier();
 }
 
-static void dmabuf_sync_to_cpu(linux_hw_t *st, uint32_t offset, uint32_t size)
+static int reset_feed(linux_hw_t *st)
 {
-    dma_barrier();
-    if (!st->use_cache_sync) return;
-    char path[160], val[64];
-    snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/sync_offset", st->dmabuf_name);
-    snprintf(val, sizeof(val), "%u", offset);
-    write_sysfs_str(path, val);
-    snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/sync_size", st->dmabuf_name);
-    snprintf(val, sizeof(val), "%u", size);
-    write_sysfs_str(path, val);
-    snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/sync_direction", st->dmabuf_name);
-    write_sysfs_str(path, "2"); /* DMA_FROM_DEVICE */
-    snprintf(path, sizeof(path), "/sys/class/u-dma-buf/%s/sync_for_cpu", st->dmabuf_name);
-    write_sysfs_str(path, "1");
-}
-
-static int reset_axi_dma(volatile uint32_t *dma)
-{
+    volatile uint32_t *dma = st->feed.regs;
     reg_wr(dma, DMA_MM2S_DMACR, DMA_CR_RESET);
-    reg_wr(dma, DMA_S2MM_DMACR, DMA_CR_RESET);
     uint64_t deadline = monotonic_ms() + 200u;
-    while ((reg_rd(dma, DMA_MM2S_DMACR) & DMA_CR_RESET) ||
-           (reg_rd(dma, DMA_S2MM_DMACR) & DMA_CR_RESET)) {
+    while (reg_rd(dma, DMA_MM2S_DMACR) & DMA_CR_RESET) {
         if (monotonic_ms() >= deadline) return -1;
     }
     return 0;
@@ -260,17 +248,218 @@ static int reset_axi_dma_s2mm(volatile uint32_t *dma)
     return 0;
 }
 
+// Cyclic AXI DMA RX. The Linux image reserves DDR above 480 MiB. Keep
+// RX 描述符和双通道数据在同一块预留 DDR 中，描述符环位于数据之前。
+static volatile uint32_t *ring_block(linux_hw_t *st, unsigned slot)
+{
+    return st->ring + (PAIR_SLOTS*BD_BYTES + slot*PAIR_STRIDE)/4;
+}
+
+static int stop_stream(linux_hw_t *st)
+{
+    if (!st->ring_active) return 0;
+    reg_wr(st->ctrl.regs, CTRL_CAP_LEN, 0);
+    dma_barrier();
+    usleep(20);
+    st->ring_active = 0;
+    return reset_axi_dma_s2mm(st->dma_cap.regs);
+}
+
+static int map_ring(bx71_hw_t *hw, linux_hw_t *st)
+{
+    if (st->ring) return 0;
+    unsigned lo, hi;
+    char line[200];
+    FILE *map = fopen("/proc/iomem","r");
+    int reserved = 0;
+    if (map) {
+        while (fgets(line,sizeof line,map)) {
+            if (sscanf(line,"%x-%x",&lo,&hi) != 2) continue;
+            if (!lo && hi == 0x1dffffff && strstr(line,"System RAM")) reserved = 1;
+            if (lo < RING_PA + RING_SIZE && hi >= RING_PA) { reserved=0; break; }
+        }
+        fclose(map);
+    }
+    if (!reserved || (st->dmabuf_phys < RING_PA + RING_SIZE &&
+                      st->dmabuf_phys + st->dmabuf_size > RING_PA)) {
+        bx71_hw_set_error(hw,"Continuous capture requires BX71 mem=480M and reserved ring DDR");
+        return -1;
+    }
+    int fd = open("/dev/mem",O_RDWR | O_SYNC);
+    if (fd < 0) { bx71_hw_set_error(hw,"Cannot open ring memory"); return -1; }
+    void *base = mmap(NULL,RING_SIZE,PROT_READ | PROT_WRITE,MAP_SHARED,fd,RING_PA);
+    close(fd);
+    if (base == MAP_FAILED) { bx71_hw_set_error(hw,"Cannot map ring DDR"); return -1; }
+    st->ring = base;
+    return 0;
+}
+
+static int arm_stream(bx71_hw_t *hw, linux_hw_t *st,int finite)
+{
+    if (map_ring(hw,st)) return -1;
+    volatile uint32_t *dma = st->dma_cap.regs;
+    reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0);
+    dma_barrier();
+    usleep(20);
+    if (reset_axi_dma_s2mm(dma) || !(reg_rd(dma,DMA_S2MM_DMASR) & 8)) {
+        bx71_hw_set_error(hw,"Missing AXI DMA scatter/gather engine");
+        return -1;
+    }
+    const unsigned slots=finite?128:(PAIR_SLOTS);
+    const unsigned stride=PAIR_STRIDE;
+    for (unsigned i=0; i<slots; ++i) {
+        volatile uint32_t *bd = st->ring+i*(BD_BYTES/4);
+        bd[0] = RING_PA + ((i+1)&(slots-1))*BD_BYTES;
+        bd[1] = 0;
+        bd[2] = RING_PA + (PAIR_SLOTS)*BD_BYTES + i*stride;
+        bd[3] = bd[4] = bd[5] = 0;
+        bd[6] = PAIR_BYTES;
+        bd[7] = 0;
+        volatile uint32_t *p=ring_block(st,i);
+        p[0]=p[1]=p[514]=p[515]=0;
+    }
+    const unsigned div = hw->dds_state.sample_div;
+    int exponent = 0;
+    double fraction = frexp(pow((double)div,8),&exponent);
+    unsigned gain = (unsigned)llround(32768.0/fraction) & 65535u;
+    unsigned shift = div == 1 ? 0 : (unsigned)(exponent - 2);
+    reg_wr(st->ctrl.regs, CTRL_DDS_SAMPLE_DIV, (gain << 16) | div);
+    dma_barrier();
+    reg_wr(dma,RX_CUR,RING_PA);
+    reg_wr(dma,DMA_S2MM_DMACR,CYCLIC | DMA_CR_RS);
+    dma_barrier();
+    // A tail outside the chain starts cyclic operation without a stop descriptor.
+    reg_wr(dma,RX_TAIL,RING_PA + BD_BYTES * slots);
+    dma_barrier();
+    reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0x8000u | (shift<<8) | (finite?128:0));
+    dma_barrier();
+    st->ring_active = 1;
+    st->consumed = 0;
+    st->produced = 0;
+    ++st->capture.stream_id;
+    st->capture.skipped = 0;
+    usleep(20);
+    return 0;
+}
+
+static int start_stream(bx71_hw_t *hw,linux_hw_t *st) {return arm_stream(hw,st,0);}
+static int stream_read_pairs(bx71_hw_t *hw,int32_t *xy,unsigned count,bx71_capture_info_t *info)
+{
+    linux_hw_t *st=hw->impl;
+    volatile uint32_t *dma=st->dma_cap.regs;
+    if (!st->ring_active && start_stream(hw,st)) return -1;
+    const uint64_t deadline=monotonic_ms()+500+(uint64_t)(count+BLOCK_SAMPLES+64)*1000/hw->dds_state.sample_rate_hz;
+    while (monotonic_ms()<deadline) {
+        uint32_t status=reg_rd(dma,DMA_S2MM_DMASR);
+        if ((status&DMA_SR_ERR_MASK) || !(reg_rd(st->ctrl.regs,CTRL_CAP_CTRL)&1)) {
+            bx71_hw_set_error(hw,"Pair stream overflow or DMA fault (status=%08x)",status);
+            stop_stream(st);
+            return -1;
+        }
+        unsigned cur=(reg_rd(dma,RX_CUR)-RING_PA)/BD_BYTES;
+        st->produced = pair_ring_end(ring_block(st,0), cur, st->produced);
+        uint64_t end=st->produced,first=st->consumed;
+        if (end<first+count) { usleep(80);continue; }
+        uint64_t limit=hw->dds_state.sample_rate_hz/4u;
+        if(limit<2*count+256) limit=2*count+256;
+        if(limit>PAIR_SLOTS*128) limit=PAIR_SLOTS*128;
+        if(end-first>limit) first=end-count;
+        unsigned copied=0;
+        while(copied<count) {
+            uint64_t pos=first+copied,stamp=(pos&~255ULL)+1;
+            unsigned off=pos&255,n=256-off;
+            if(n>count-copied)n=count-copied;
+            volatile uint32_t *p=ring_block(st,(pos>>8)&(PAIR_SLOTS-1));
+            uint32_t lo=(uint32_t)stamp,hi=stamp>>32;
+            if(p[0]!=lo || p[1]!=hi || p[514]!=lo || p[515]!=hi) break;
+            dma_barrier();
+            for(unsigned i=0;i<2*n;++i) xy[2*copied+i]=(int32_t)p[2+2*off+i];
+            dma_barrier();
+            if(p[0]!=lo || p[1]!=hi || p[514]!=lo || p[515]!=hi) break;
+            copied+=n;
+        }
+        if(copied!=count) continue;
+        st->capture.first_sample=first;
+        st->capture.skipped=first-st->consumed;
+        st->capture.produced=end;
+        st->consumed=first+count;
+        *info=st->capture;
+        // 读取监视流启动以来的末级 FIR 饱和次数。寄存器按字节寻址，RTL 按字寻址。
+        unsigned d=hw->dds_state.sample_div;
+        hw->clip_valid=d==2 || d==12 || d==125 || d==312 || d==625;
+        if (hw->clip_valid) {
+            hw->clips[0]=reg_rd(st->rf.regs,48*4);
+            hw->clips[1]=reg_rd(st->rf.regs,49*4);
+        }
+        return 0;
+    }
+    bx71_hw_set_error(hw,"Q31 pair ring timeout: status=%08x current=%08x header=%08x tail=%08x",
+        reg_rd(dma,DMA_S2MM_DMASR),reg_rd(dma,RX_CUR),ring_block(st,0)[0],ring_block(st,0)[514]);
+    stop_stream(st);
+    return -1;
+}
+
+static int linux_io_capture(bx71_hw_t *hw,int32_t *xy,unsigned n,bx71_capture_info_t *info)
+{
+    linux_hw_t *st=hw->impl;
+    pthread_mutex_lock(&st->lock);
+    int rc=stream_read_pairs(hw,xy,n,info);
+    pthread_mutex_unlock(&st->lock);
+    return rc;
+}
+
+static int linux_io_set(bx71_hw_t *hw,const bx71_io_t *cfg,unsigned sync)
+{
+    linux_hw_t *st=hw->impl;
+    uint32_t words[12]={0};
+    for(int ch=0;ch<2;++ch) {
+        const bx71_output_t *o=cfg->out+ch;
+        const double clock = BX71_RF_SAMPLE_RATE_HZ;
+        uint64_t step=(uint64_t)llround(ldexp(o->hz/clock,64));
+        uint32_t *w=words+6*ch;
+        w[0]=step;w[1]=step>>32;
+        w[2]=(uint32_t)llround(o->gain*2147483648.);
+        w[3]=(uint32_t)(int32_t)llround(fmin(2147483647.,o->offset*2147483648.));
+        w[4]=(uint32_t)llround(o->phase_deg*(4294967296./360.));
+        // 第六字 bit 4 对应 cfg[164]。bit 3 仍由 OUT1 的转换器选路占用。
+        // 一次提交同时屏蔽激励和抖动，避免先后写两个开关产生中间帧。
+        w[5]=o->wave | (o->muted ? 0u : ((o->enabled<<2) | (o->dither<<4)));
+    }
+    words[5]|=cfg->external<<3;
+    pthread_mutex_lock(&st->lock);
+    int rc=-1;
+    if (stop_stream(st)) goto done;
+    volatile uint32_t *ctrl=st->ctrl.regs;
+    uint64_t deadline=monotonic_ms()+100;
+    reg_wr(ctrl,CTRL_CAP_CTRL,1); // clear previous commit acknowledgement
+    dma_barrier();
+    for(unsigned i=0;i<=24;++i) {
+        unsigned val=i==24 ? 0xff0000|sync : (i<<16)|((words[i/2]>>(16*(i&1)))&65535);
+        reg_wr(ctrl,CTRL_CONFIG_WORD,0xa5000000|val);
+        dma_barrier();
+        while (reg_rd(ctrl,CTRL_CAP_CTRL)&4) if(monotonic_ms()>=deadline) goto done;
+    }
+    while(!(reg_rd(ctrl,CTRL_CAP_CTRL)&2)) if(monotonic_ms()>=deadline) goto done;
+    rc=0;
+done:
+    pthread_mutex_unlock(&st->lock);
+    if(rc) bx71_hw_set_error(hw,"Duplex configuration not acknowledged");
+    return rc;
+}
 static void linux_close(bx71_hw_t *hw)
 {
     linux_hw_t *st = (linux_hw_t *)hw->impl;
     if (!st) return;
+    stop_stream(st);
+    if (st->ring) munmap((void *)st->ring,RING_SIZE);
     if (st->dmabuf_virt) munmap(st->dmabuf_virt, st->dmabuf_size);
     if (st->dmabuf_fd >= 0) close(st->dmabuf_fd);
+    close_uio(&st->rf);
     close_uio(&st->dma_cap);
-    close_uio(&st->dma_fft);
-    close_uio(&st->product);
+    close_uio(&st->feed);
     close_uio(&st->ctrl);
     pthread_mutex_destroy(&st->lock);
+    pthread_mutex_destroy(&st->rf_lock);
     free(st);
     hw->impl = NULL;
 }
@@ -282,289 +471,248 @@ static int linux_get_caps(bx71_hw_t *hw, bx71_hw_caps_t *out)
     out->magic             = BX71_PL_MAGIC;
     out->pl_version        = st->pl_version;
     out->caps_flags        = st->caps_flags;
-    out->max_sweep_rows    = (st->caps_flags & BX71_CAP_SWEEP_PRODUCT) ? BX71_HW_MAX_SWEEP_ROWS : 0u;
-    out->min_xfft_points   = (st->caps_flags & BX71_CAP_XFFT_F32) ? BX71_HW_MIN_XFFT_POINTS : 0u;
-    out->max_xfft_points   = (st->caps_flags & BX71_CAP_XFFT_F32) ? BX71_HW_MAX_XFFT_POINTS : 0u;
-    out->hdmi_locked       = st->ctrl.regs ? (reg_rd(st->ctrl.regs, CTRL_STATUS) & 1u) : 0u;
-    out->hdmi_test_pattern = st->ctrl.regs ? (reg_rd(st->ctrl.regs, CTRL_HDMI_CTRL) & 1u) : 0u;
     pthread_mutex_unlock(&st->lock);
     return 0;
 }
 
-static int linux_sweep_product(bx71_hw_t *hw, const double *input, double *output, uint32_t count)
+static double read_signed96(volatile uint32_t *reg,unsigned off,int frac)
 {
-    linux_hw_t *st = (linux_hw_t *)hw->impl;
-    if (!st->product.regs) {
-        /* Graceful fallback on CPU if PL bitstream omitted sweep_product. */
-        for (uint32_t i = 0; i < count; ++i) {
-            const double yr = input[4u * i + 0u], yi = input[4u * i + 1u];
-            const double ir = input[4u * i + 2u], ii = input[4u * i + 3u];
-            output[2u * i + 0u] = yr * ir - yi * ii;
-            output[2u * i + 1u] = yr * ii + yi * ir;
-        }
-        return 0;
+    uint32_t a=reg_rd(reg,off),b=reg_rd(reg,off+4),c=reg_rd(reg,off+8);
+    int neg=c>>31;
+    if(neg){a=~a;b=~b;c=~c;}
+    double val=ldexp((double)c,64)+ldexp((double)b,32)+(double)a+neg;
+    return ldexp(neg?-val:val,-frac);
+}
+
+static double integral96(volatile uint32_t *reg,unsigned index,int frac)
+{
+    return read_signed96(reg,64+12*index,frac);
+}
+
+// 一个分界八个字。两个 Q62 乘积和都按 96 位读回，Q31 原码和占最后 64 位。
+static void read_windows(volatile uint32_t *reg,bx71_tone_windows_t *w)
+{
+    for (int ch=0;ch<2;ch++) for (int k=0;k<2;k++) {
+        unsigned off=32*(2*ch+k);
+        w->i[ch][k]=read_signed96(reg,off,62);
+        w->q[ch][k]=read_signed96(reg,off+12,62);
+        int64_t sum=(int64_t)(int32_t)reg_rd(reg,off+28)*INT64_C(4294967296)+reg_rd(reg,off+24);
+        w->sum[ch][k]=ldexp((double)sum,-31);
     }
+}
 
-    pthread_mutex_lock(&st->lock);
-    uint64_t deadline = monotonic_ms() + 2000u;
-    while (!(reg_rd(st->product.regs, PROD_AP_CTRL) & AP_IDLE)) {
-        if (monotonic_ms() >= deadline) {
-            pthread_mutex_unlock(&st->lock);
-            bx71_hw_set_error(hw, "sweep_product timed out waiting for AP_IDLE");
-            return -1;
-        }
+static int load_awg(bx71_hw_t *hw,linux_hw_t *st,const bx71_sequence_t *s)
+{
+    volatile uint32_t *reg=st->rf.regs,*dma=st->feed.regs;
+    if (!dma) {
+        bx71_hw_set_error(hw,"AWG DMA is not mapped");
+        return -1;
     }
-
-    const uint32_t in_bytes  = count * 4u * (uint32_t)sizeof(double);
-    const uint32_t out_bytes = count * 2u * (uint32_t)sizeof(double);
-    memcpy(st->dmabuf_virt + DMA_IN_OFFSET, input, in_bytes);
-    dmabuf_sync_to_device(st, DMA_IN_OFFSET, in_bytes);
-
-    reg_wr(st->product.regs, PROD_IN_LO,  st->dmabuf_phys + DMA_IN_OFFSET);
-    reg_wr(st->product.regs, PROD_IN_HI,  0u);
-    reg_wr(st->product.regs, PROD_OUT_LO, st->dmabuf_phys + DMA_OUT_OFFSET);
-    reg_wr(st->product.regs, PROD_OUT_HI, 0u);
-    reg_wr(st->product.regs, PROD_COUNT,  count);
+    unsigned size=s->count*((s->mode&BX71_SEQ_STEREO)?8:4);
+    unsigned bytes=(size+7u)&~7u;
+    uint8_t *buf=st->dmabuf_virt+DMA_IN_OFFSET;
+    memcpy(buf,s->wave,size);
+    if(bytes>size) memset(buf+size,0,bytes-size);
+    dmabuf_sync_to_device(st,DMA_IN_OFFSET,bytes);
+    reg_wr(reg,4,4);
     dma_barrier();
-    reg_wr(st->product.regs, PROD_AP_CTRL, AP_START);
-
-    deadline = monotonic_ms() + 2000u;
-    while (!(reg_rd(st->product.regs, PROD_AP_CTRL) & AP_DONE)) {
-        if (monotonic_ms() >= deadline) {
-            pthread_mutex_unlock(&st->lock);
-            bx71_hw_set_error(hw, "sweep_product timed out waiting for AP_DONE");
-            return -1;
-        }
-    }
-
-    dmabuf_sync_to_cpu(st, DMA_OUT_OFFSET, out_bytes);
-    memcpy(output, st->dmabuf_virt + DMA_OUT_OFFSET, out_bytes);
-    pthread_mutex_unlock(&st->lock);
-    return 0;
-}
-
-static int linux_fft_f32(bx71_hw_t *hw, const float *in_re_im, float *out_re_im, uint32_t n, int inverse)
-{
-    linux_hw_t *st = (linux_hw_t *)hw->impl;
-    if (!st->dma_fft.regs || !st->ctrl.regs) {
-        bx71_hw_set_error(hw, "PL xfft / axi_dma_fft UIO devices are not mapped");
-        return -1;
-    }
-
-    uint32_t nfft = 0;
-    for (uint32_t t = n; t > 1u; t >>= 1) ++nfft;
-
-    pthread_mutex_lock(&st->lock);
-
-    /* 1. Send runtime configuration beat (NFFT + FWD/INV) to xfft s_axis_config. */
-    const uint32_t cfg_word = (nfft & 0x1Fu) | (inverse ? 0u : (1u << 8));
-    reg_wr(st->ctrl.regs, CTRL_FFT_CFG_DATA, cfg_word);
-    reg_wr(st->ctrl.regs, CTRL_FFT_CFG_CTRL, 1u);
-    uint64_t deadline = monotonic_ms() + 500u;
-    while (reg_rd(st->ctrl.regs, CTRL_FFT_CFG_CTRL) & 1u) {
-        if (monotonic_ms() >= deadline) {
-            pthread_mutex_unlock(&st->lock);
-            bx71_hw_set_error(hw, "xfft config handshake timed out");
-            return -1;
-        }
-    }
-
-    /* 2. Copy input samples into DMA buffer and flush cache. */
-    const uint32_t bytes = n * 2u * (uint32_t)sizeof(float);
-    memcpy(st->dmabuf_virt + DMA_IN_OFFSET, in_re_im, bytes);
-    dmabuf_sync_to_device(st, DMA_IN_OFFSET, bytes);
-
-    /* 3. Clear any prior IRQ/status bits and arm S2MM before MM2S. */
-    reg_wr(st->dma_fft.regs, DMA_S2MM_DMASR, DMA_SR_IOC_IRQ | DMA_SR_ERR_MASK);
-    reg_wr(st->dma_fft.regs, DMA_MM2S_DMASR, DMA_SR_IOC_IRQ | DMA_SR_ERR_MASK);
-    reg_wr(st->dma_fft.regs, DMA_S2MM_DMACR, DMA_CR_RS | DMA_CR_IOC_IRQEN);
-    reg_wr(st->dma_fft.regs, DMA_MM2S_DMACR, DMA_CR_RS | DMA_CR_IOC_IRQEN);
-
-    reg_wr(st->dma_fft.regs, DMA_S2MM_DA, st->dmabuf_phys + DMA_OUT_OFFSET);
-    reg_wr(st->dma_fft.regs, DMA_S2MM_LENGTH, bytes);
-    reg_wr(st->dma_fft.regs, DMA_MM2S_SA, st->dmabuf_phys + DMA_IN_OFFSET);
+    reg_wr(dma,DMA_MM2S_DMASR,DMA_SR_IOC_IRQ|DMA_SR_ERR_MASK);
+    reg_wr(dma,DMA_MM2S_DMACR,DMA_CR_RS|DMA_CR_IOC_IRQEN);
+    reg_wr(dma,DMA_MM2S_SA,st->dmabuf_phys+DMA_IN_OFFSET);
     dma_barrier();
-    reg_wr(st->dma_fft.regs, DMA_MM2S_LENGTH, bytes);
-
-    /* 4. Wait for S2MM completion (supports both IRQ and register poll). */
-    deadline = monotonic_ms() + 2000u;
-    int ok = 0;
-    while (monotonic_ms() < deadline) {
-        uint32_t sr = reg_rd(st->dma_fft.regs, DMA_S2MM_DMASR);
-        if (sr & DMA_SR_ERR_MASK) {
-            reset_axi_dma(st->dma_fft.regs);
-            pthread_mutex_unlock(&st->lock);
-            bx71_hw_set_error(hw, "axi_dma_fft S2MM error status=0x%08x", sr);
-            return -1;
-        }
-        if ((sr & DMA_SR_IOC_IRQ) && (sr & DMA_SR_IDLE)) {
-            reg_wr(st->dma_fft.regs, DMA_S2MM_DMASR, DMA_SR_IOC_IRQ);
-            reg_wr(st->dma_fft.regs, DMA_MM2S_DMASR, DMA_SR_IOC_IRQ);
-            ok = 1;
-            break;
-        }
+    reg_wr(dma,DMA_MM2S_LENGTH,bytes);
+    uint64_t deadline=monotonic_ms()+250;
+    while(monotonic_ms()<deadline) {
+        uint32_t status=reg_rd(dma,DMA_MM2S_DMASR);
+        if(status&DMA_SR_ERR_MASK) break;
+        if((status&DMA_SR_IDLE) && !(reg_rd(reg,16)&16) && reg_rd(reg,20)==bytes/8) return 0;
     }
-
-    if (!ok) {
-        reset_axi_dma(st->dma_fft.regs);
-        pthread_mutex_unlock(&st->lock);
-        bx71_hw_set_error(hw, "axi_dma_fft timed out waiting for xfft completion");
-        return -1;
-    }
-
-    dmabuf_sync_to_cpu(st, DMA_OUT_OFFSET, bytes);
-    memcpy(out_re_im, st->dmabuf_virt + DMA_OUT_OFFSET, bytes);
-    pthread_mutex_unlock(&st->lock);
-
-    /* Xilinx xfft float32 IFFT is unscaled; normalize by 1/N to match standard IFFT. */
-    if (inverse) {
-        const float inv_n = 1.0f / (float)n;
-        for (uint32_t i = 0; i < 2u * n; ++i)
-            out_re_im[i] *= inv_n;
-    }
-    return 0;
+    bx71_hw_set_error(hw,"AWG preload failed: dma=%08x words=%u",reg_rd(dma,DMA_MM2S_DMASR),reg_rd(reg,20));
+    reset_feed(st);return -1;
 }
 
-static int linux_hdmi_set_test_pattern(bx71_hw_t *hw, int enable)
+static int run_sequence(bx71_hw_t *hw,const bx71_sequence_t *s,int32_t *xy,bx71_integrals_t *m,bx71_tone_windows_t *w)
 {
-    linux_hw_t *st = (linux_hw_t *)hw->impl;
-    if (!st->ctrl.regs) {
-        bx71_hw_set_error(hw, "bx71_pl_ctrl UIO device is not mapped");
-        return -1;
-    }
+    linux_hw_t *st=hw->impl;
+    volatile uint32_t *r=st->rf.regs;
+    if(!(st->caps_flags&BX71_CAP_FABRIC) || !r) return -1;
     pthread_mutex_lock(&st->lock);
-    reg_wr(st->ctrl.regs, CTRL_HDMI_CTRL, enable ? 1u : 0u);
-    pthread_mutex_unlock(&st->lock);
-    return 0;
-}
-
-static int linux_dds_apply(bx71_hw_t *hw, const bx71_dds_state_t *cfg)
-{
-    linux_hw_t *st = (linux_hw_t *)hw->impl;
-    if (!st->ctrl.regs) {
-        bx71_hw_set_error(hw, "bx71_pl_ctrl UIO device is not mapped");
-        return -1;
-    }
-    pthread_mutex_lock(&st->lock);
-    uint32_t ctrl_word = (cfg->wave_type & 3u) | (1u << 2) |
-                         ((cfg->loopback_sel & 1u) << 3) |
-                         ((cfg->gain_q15 & 0xFFFFu) << 4);
-    reg_wr(st->ctrl.regs, CTRL_DDS_CTRL, ctrl_word);
-    reg_wr(st->ctrl.regs, CTRL_DDS_SAMPLE_DIV, cfg->sample_div);
-    reg_wr(st->ctrl.regs, CTRL_DDS_PINC, cfg->pinc); /* 写入即触发官方 DDS Compiler 频率字握手 */
+    int rc=-1;
+    reg_wr(r,4,2);
+    if(stop_stream(st)) {bx71_hw_set_error(hw,"Cannot stop monitor");goto cleanup;}
+    if (!(s->mode & (BX71_RF_PRBS | BX71_SEQ_TONE | BX71_SEQ_LIVE)) && load_awg(hw,st,s)) goto cleanup;
+    uint64_t step=(uint64_t)llround(ldexp(s->frequency_hz / BX71_RF_SAMPLE_RATE_HZ,64));
+    reg_wr(r,8,s->count);reg_wr(r,12,s->mode | (w ? 2048u : 0));reg_wr(r,20,1);reg_wr(r,24,s->divisor);
+    reg_wr(r,28,(uint32_t)step);reg_wr(r,32,(uint32_t)(step>>32));
+    reg_wr(r,36,(uint32_t)llround(s->gain*2147483648.));reg_wr(r,40,s->settle_ticks);
+    if (w) {
+        // 此任务没有原始数据包。保持有限记录时钟，绕开描述符、DMA 复位和 PCM 回读。
+        for (int ch=0;ch<2;ch++) reg_wr(r,184+4*ch,w->cut[ch][0]|(w->cut[ch][1]<<16));
+        reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0x8080u);
+        dma_barrier();
+        usleep(3); /* 前端复位释放需 127 个 100 MHz 周期 */
+    } else if(arm_stream(hw,st,1)) goto cleanup;
     dma_barrier();
-    /* 等待 m_axis_dds_cfg_tvalid (CTRL_CAP_CTRL bit2) 握手进入异步 FIFO -> 官方 DDS */
-    uint64_t deadline = monotonic_ms() + 100u;
-    while (reg_rd(st->ctrl.regs, CTRL_CAP_CTRL) & (1u << 2)) {
-        if (monotonic_ms() >= deadline) {
-            pthread_mutex_unlock(&st->lock);
-            bx71_hw_set_error(hw, "DDS PINC config handshake timed out");
-            return -1;
-        }
-    }
-    pthread_mutex_unlock(&st->lock);
-    return 0;
-}
-
-static int linux_dds_capture_i16(bx71_hw_t *hw, int16_t *out_samples, uint32_t count)
-{
-    linux_hw_t *st = (linux_hw_t *)hw->impl;
-    if (!st->dma_cap.regs || !st->ctrl.regs) {
-        bx71_hw_set_error(hw, "axi_dma_cap or bx71_pl_ctrl UIO device is not mapped");
-        return -1;
-    }
-
-    const uint32_t bytes = count * (uint32_t)sizeof(int16_t);
-    pthread_mutex_lock(&st->lock);
-
-    /* 1. 先配置并启动 AXI DMA S2MM 接收通道，防止数据流先到造成 FIFO 溢流 */
-    reg_wr(st->dma_cap.regs, DMA_S2MM_DMASR, DMA_SR_IOC_IRQ | DMA_SR_ERR_MASK);
-    reg_wr(st->dma_cap.regs, DMA_S2MM_DMACR, DMA_CR_RS | DMA_CR_IOC_IRQEN);
-    reg_wr(st->dma_cap.regs, DMA_S2MM_DA, st->dmabuf_phys + DMA_OUT_OFFSET);
-    reg_wr(st->dma_cap.regs, DMA_S2MM_LENGTH, bytes);
-
-    /* 2. 写入抓取点数并翻转启动一次快照捕获 */
-    reg_wr(st->ctrl.regs, CTRL_CAP_LEN, count);
+    reg_wr(r,4,1);
     dma_barrier();
-    reg_wr(st->ctrl.regs, CTRL_CAP_CTRL, 1u);
-
-    /* 3. 等待 S2MM DMA 收到 TLAST 完成整帧写入 DDR */
-    uint64_t deadline = monotonic_ms() + 1500u;
-    int ok = 0;
-    while (monotonic_ms() < deadline) {
-        uint32_t sr = reg_rd(st->dma_cap.regs, DMA_S2MM_DMASR);
-        if (sr & DMA_SR_ERR_MASK) {
-            reset_axi_dma_s2mm(st->dma_cap.regs);
-            pthread_mutex_unlock(&st->lock);
-            bx71_hw_set_error(hw, "axi_dma_cap S2MM error status=0x%08x", sr);
-            return -1;
+    uint64_t span=(uint64_t)s->count*s->divisor+s->settle_ticks;
+    uint64_t deadline=monotonic_ms()+500+span/100000+((s->mode & BX71_SEQ_RISING)?2000:0);
+    unsigned final=(s->count-1)/256;
+    volatile uint32_t *last=w ? NULL : ring_block(st,final);
+    for(;;) {
+        uint32_t status=reg_rd(r,16),dma=w ? 0 : reg_rd(st->dma_cap.regs,DMA_S2MM_DMASR);
+        if(hw->rf_cancelled && hw->rf_cancelled(hw->rf_cancel_context)) {
+            bx71_hw_set_error(hw,"Measurement cancelled");goto cleanup;
         }
-        if ((sr & DMA_SR_IOC_IRQ) && (sr & DMA_SR_IDLE)) {
-            reg_wr(st->dma_cap.regs, DMA_S2MM_DMASR, DMA_SR_IOC_IRQ);
-            ok = 1;
-            break;
+        if((status&12) || (dma&DMA_SR_ERR_MASK) || !(reg_rd(st->ctrl.regs,CTRL_CAP_CTRL)&1) ||
+           monotonic_ms()>=deadline) {
+            bx71_hw_set_error(hw,"Record fault/timeout seq=%08x dma=%08x n=%u tail=%u",status,dma,reg_rd(r,44),w ? 0 : last[514]);goto cleanup;
         }
+        if((status&2) && (w || (last[514]==final*256+1 && last[515]==0))) break;
+        if(span>200000 || (s->mode & BX71_SEQ_RISING)) usleep(250);
     }
-    if (!ok) {
-        reset_axi_dma_s2mm(st->dma_cap.regs);
-        pthread_mutex_unlock(&st->lock);
-        bx71_hw_set_error(hw, "axi_dma_cap timed out waiting for loopback snapshot");
-        return -1;
+    dma_barrier();
+    if (w) read_windows(r+64,w);
+    else for(unsigned i=0;i<=final;++i) {
+        volatile uint32_t *p=ring_block(st,i);
+        unsigned n=s->count-i*256;
+        if(n>256)n=256;
+        if(p[0]!=i*256+1 || p[1] || p[514]!=p[0] || p[515]) {
+            bx71_hw_set_error(hw,"Non-contiguous pair record at block %u",i);goto cleanup;
+        }
+        for(unsigned j=0;j<n*2;j++) xy[i*512+j]=(int32_t)p[j+2];
     }
-
-    dmabuf_sync_to_cpu(st, DMA_OUT_OFFSET, bytes);
-    memcpy(out_samples, st->dmabuf_virt + DMA_OUT_OFFSET, bytes);
+        m->first_i=ldexp((int32_t)reg_rd(r,176),-31);
+        m->first_q=ldexp((int32_t)reg_rd(r,180),-31);
+    m->first_tick=((uint64_t)reg_rd(r,52)<<32)|reg_rd(r,48);
+    m->last_tick=((uint64_t)reg_rd(r,60)<<32)|reg_rd(r,56);
+    if(reg_rd(r,44)!=s->count || m->last_tick-m->first_tick!=(uint64_t)(s->count-1)*s->divisor) {
+        bx71_hw_set_error(hw,"Pair count or timebase mismatch");goto cleanup;
+    }
+    for(unsigned k=0;k<2;k++) {
+        m->power[k]=integral96(r,k,62);
+        m->i[k]=integral96(r,2+2*k,62);m->q[k]=integral96(r,3+2*k,62);
+        m->sum[k]=integral96(r,6+k,31);
+        m->minimum[k]=ldexp((int32_t)reg_rd(r,160+8*k),-31);
+        m->maximum[k]=ldexp((int32_t)reg_rd(r,164+8*k),-31);
+    }
+    rc=0;
+cleanup:
+    reg_wr(r,4,2);dma_barrier();
+    if(w) {reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0);dma_barrier();}
+    else if(stop_stream(st) && !rc) {bx71_hw_set_error(hw,"Record release timeout");rc=-1;}
     pthread_mutex_unlock(&st->lock);
-    return 0;
+    return rc;
 }
+// 配置一批同频段的自主扫频，先写步长表，最后用点数原子提交。
+// 轮询只负责完成/超时/取消，采样和频点切换完全由 100 MHz 域控制。
+static int linux_tone_plan(bx71_hw_t *hw,const bx71_sequence_t *s,const double *hz,uint32_t n,
+                           const bx71_tone_windows_t *w,bx71_tone_result_t *out)
+{
+    linux_hw_t *st=hw->impl;
+    volatile uint32_t *r=st->rf.regs;
+    if (!r || !(st->caps_flags & BX71_CAP_TONE_PLAN)) return -1;
+    pthread_mutex_lock(&st->lock);
+    int rc=-1;
+    reg_wr(r,4,2);
+    if (stop_stream(st)) {bx71_hw_set_error(hw,"Cannot stop monitor");goto release;}
+    reg_wr(r,8,s->count);reg_wr(r,12,s->mode|2048u);reg_wr(r,24,s->divisor);
+    reg_wr(r,36,(uint32_t)llround(s->gain*2147483648.));reg_wr(r,40,s->settle_ticks);
+    for (unsigned c=0;c<2;c++) reg_wr(r,184+4*c,w->cut[c][0]|(w->cut[c][1]<<16));
+    reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0x8080u);dma_barrier();
+    for(uint32_t j=0;j<n;j++) {
+        uint64_t step=(uint64_t)llround(ldexp(hz[j]/BX71_RF_SAMPLE_RATE_HZ,64));
+        reg_wr(r,512+8*j,(uint32_t)step);reg_wr(r,516+8*j,(uint32_t)(step>>32));
+    }
+    dma_barrier();usleep(3);reg_wr(r,768,n);dma_barrier();
+    uint64_t span=(uint64_t)s->count*s->divisor+s->settle_ticks+128;
+    uint64_t deadline=monotonic_ms()+500+n*span/100000;
+    for(;;) {
+        uint32_t status=reg_rd(r,768);
+        if(hw->rf_cancelled && hw->rf_cancelled(hw->rf_cancel_context)) {
+            bx71_hw_set_error(hw,"Measurement cancelled");goto release;
+        }
+        if(status==(1024u|n)) break;
+        if((status&512u) || monotonic_ms()>=deadline) {
+            bx71_hw_set_error(hw,"Tone plan failed: status=%08x requested=%u",status,n);goto release;
+        }
+        if(span*n>200000)usleep(100);
+    }
+    dma_barrier();
+    for(uint32_t j=0;j<n;j++) {
+        volatile uint32_t *p=r+1024+64*j;
+        bx71_integrals_t *m=&out[j].total;
+        for(unsigned ch=0;ch<2;ch++) {
+            m->power[ch]=read_signed96(p,12*ch,62);
+            m->i[ch]=read_signed96(p,24+24*ch,62);
+            m->q[ch]=read_signed96(p,36+24*ch,62);
+            m->sum[ch]=read_signed96(p,72+12*ch,31);
+        }
+        m->first_tick=((uint64_t)reg_rd(p,100)<<32)|reg_rd(p,96);
+        m->last_tick=((uint64_t)reg_rd(p,108)<<32)|reg_rd(p,104);
+        m->first_i=ldexp((int32_t)reg_rd(p,112),-31);
+        m->first_q=ldexp((int32_t)reg_rd(p,116),-31);
+        if(reg_rd(p,124)!=s->count || m->last_tick-m->first_tick!=(uint64_t)(s->count-1)*s->divisor ||
+           (j && m->first_tick<=out[j-1].total.last_tick)) {
+            bx71_hw_set_error(hw,"Invalid tone plan timebase at point %u",j);goto release;
+        }
+        out[j].windows=*w;
+        read_windows(p+32,&out[j].windows);
+    }
+    rc=0;
+release:
+    reg_wr(r,4,2);dma_barrier();reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0);dma_barrier();
+    pthread_mutex_unlock(&st->lock);
+    return rc;
+}
+static int linux_sequence(bx71_hw_t *hw,const bx71_sequence_t *s,int32_t *xy,bx71_integrals_t *m)
+{
+    return run_sequence(hw,s,xy,m,NULL);
+}
+static int linux_windows(bx71_hw_t *hw,const bx71_sequence_t *s,bx71_integrals_t *m,bx71_tone_windows_t *w)
+{
+    linux_hw_t *st=hw->impl;
+    if (!(st->caps_flags & BX71_CAP_TONE_WINDOWS)) return -1;
+    return run_sequence(hw,s,NULL,m,w);
+}
+
 
 static const bx71_hw_ops_t k_linux_ops = {
-    linux_close,
-    linux_get_caps,
-    linux_sweep_product,
-    linux_fft_f32,
-    linux_hdmi_set_test_pattern,
-    linux_dds_apply,
-    linux_dds_capture_i16
+    .close=linux_close, .get_caps=linux_get_caps, .io_set=linux_io_set,
+    .io_capture=linux_io_capture, .sequence=linux_sequence,
+    .tone_windows=linux_windows, .tone_plan=linux_tone_plan
 };
 
 int bx71_hw_linux_init(bx71_hw_t *hw)
 {
     linux_hw_t *st = (linux_hw_t *)calloc(1, sizeof(linux_hw_t));
     if (!st) return -1;
-    st->ctrl.fd = st->product.fd = st->dma_fft.fd = st->dma_cap.fd = st->dmabuf_fd = -1;
+    st->ctrl.fd = st->feed.fd = st->dma_cap.fd = st->rf.fd = st->dmabuf_fd = -1;
     pthread_mutex_init(&st->lock, NULL);
-
-    int has_ctrl    = (open_uio_by_name("BX71_UIO_CTRL", "bx71_pl_ctrl", &st->ctrl) == 0);
-    int has_product = (open_uio_by_name("BX71_UIO", "sweep_product", &st->product) == 0);
-    int has_dma_fft = (open_uio_by_name("BX71_UIO_DMA_FFT", "axi_dma_fft", &st->dma_fft) == 0);
-    int has_dma_cap = (open_uio_by_name("BX71_UIO_DMA_CAP", "axi_dma_cap", &st->dma_cap) == 0);
-
-    if (!has_ctrl && !has_product) {
-        bx71_hw_set_error(hw, "No BX71 UIO devices found in /sys/class/uio");
-        hw->impl = st;
+    pthread_mutex_init(&st->rf_lock, NULL);
+    hw->impl = st;
+    if (open_uio("BX71_UIO_CTRL", 0x43c40000, &st->ctrl) || reg_rd(st->ctrl.regs, CTRL_MAGIC) != BX71_PL_MAGIC) {
+        bx71_hw_set_error(hw,"Missing BX71 controller");
         linux_close(hw);
         return -1;
     }
-
-    if (has_ctrl) {
-        uint32_t magic = reg_rd(st->ctrl.regs, CTRL_MAGIC);
-        if (magic != BX71_PL_MAGIC) {
-            bx71_hw_set_error(hw, "Unexpected bx71_pl_ctrl magic 0x%08x", magic);
-            hw->impl = st;
-            linux_close(hw);
-            return -1;
-        }
-        st->pl_version = reg_rd(st->ctrl.regs, CTRL_VERSION);
-        st->caps_flags = reg_rd(st->ctrl.regs, CTRL_CAPS);
-    } else {
-        st->pl_version = 0x00010000u;
-        st->caps_flags = has_product ? BX71_CAP_SWEEP_PRODUCT : 0u;
+    st->pl_version=reg_rd(st->ctrl.regs, CTRL_VERSION);
+    st->caps_flags=reg_rd(st->ctrl.regs, CTRL_CAPS);
+    if (st->pl_version != BX71_PL_VERSION ||
+        (st->caps_flags & ~BX71_CAP_CONVERTER_IO) != BX71_PL_CAPS) {
+        bx71_hw_set_error(hw,"Unexpected PL version or capabilities: %08x / %08x",st->pl_version,st->caps_flags);
+        linux_close(hw);
+        return -1;
     }
-
-    if (!has_product) st->caps_flags &= ~BX71_CAP_SWEEP_PRODUCT;
-    if (!has_dma_fft) st->caps_flags &= ~BX71_CAP_XFFT_F32;
-    if (!has_dma_cap) st->caps_flags &= ~BX71_CAP_DDS_LOOPBACK;
+    if (open_uio("BX71_UIO_DMA_AWG", 0x43c10000, &st->feed) ||
+        open_uio("BX71_UIO_DMA_CAP", 0x43c50000, &st->dma_cap) ||
+        open_uio("BX71_UIO_RF", 0x43c80000, &st->rf) ||
+        st->rf.map_size < 0x30000u || reg_rd(st->rf.regs,0)!=0x42585246u ||
+        flock(st->dma_cap.fd,LOCK_EX | LOCK_NB)!=0) {
+        bx71_hw_set_error(hw,"Missing or busy BX71 measurement interface");
+        linux_close(hw);
+        return -1;
+    }
 
     /* Open contiguous DMA buffer:
      *   1) Prefer u-dma-buf (/dev/udmabuf0) if driver is loaded.
@@ -589,7 +737,7 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
         st->dmabuf_size = (size_t)strtoul(val, NULL, 0);
         if (st->dmabuf_size < DMA_MIN_BYTES) {
             bx71_hw_set_error(hw, "u-dma-buf %s is too small (%zu < %u bytes)",
-                              st->dmabuf_name, st->dmabuf_size, DMA_MIN_BYTES);
+                              st->dmabuf_name, st->dmabuf_size, (unsigned)DMA_MIN_BYTES);
             hw->impl = st;
             linux_close(hw);
             return -1;
@@ -644,13 +792,18 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
         st->dmabuf_virt = (uint8_t *)vm;
     }
 
-    if (has_dma_fft && reset_axi_dma(st->dma_fft.regs) != 0) {
-        bx71_hw_set_error(hw, "Failed to reset axi_dma_fft");
+    if (reset_feed(st) != 0) {
+        bx71_hw_set_error(hw, "Failed to reset waveform DMA");
         hw->impl = st;
         linux_close(hw);
         return -1;
     }
-    if (has_dma_cap && reset_axi_dma_s2mm(st->dma_cap.regs) != 0) {
+    {
+        reg_wr(st->ctrl.regs,CTRL_CAP_LEN,0);
+        dma_barrier();
+        usleep(20);
+    }
+    if (reset_axi_dma_s2mm(st->dma_cap.regs) != 0) {
         bx71_hw_set_error(hw, "Failed to reset axi_dma_cap");
         hw->impl = st;
         linux_close(hw);
@@ -659,10 +812,6 @@ int bx71_hw_linux_init(bx71_hw_t *hw)
 
     hw->ops  = &k_linux_ops;
     hw->impl = st;
-    if (has_ctrl && has_dma_cap) {
-        /* 推送一次默认 PINC 握手，确保官方 DDS Compiler 上电即处于输出就绪态 */
-        (void)linux_dds_apply(hw, &hw->dds_state);
-    }
     return 0;
 }
 #endif /* __linux__ */

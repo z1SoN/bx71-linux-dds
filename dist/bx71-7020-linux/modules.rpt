@@ -1,0 +1,56 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.2 (win64) Build 6713330 Sat Nov 07 01:26:36 MST 2026
+| Date         : Sat Dec  5 18:42:40 2026
+| Host         : WIN-R98PKI269J6 running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -hierarchical_depth 3 -file C:/Users/USER/Desktop/bench_test/build/genfix/route/pl/modules.rpt
+| Design       : bx71_linux_bd_wrapper
+| Device       : xc7z020clg400-2
+| Speed File   : -2
+| Design State : Routed
+-------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++---------------------------+-----------------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+|          Instance         |                           Module                          | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs  | RAMB36 | RAMB18 | DSP Blocks |
++---------------------------+-----------------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+| bx71_linux_bd_wrapper     |                                                     (top) |      19878 |      18789 |     766 |  323 | 32638 |     42 |      5 |         74 |
+|   (bx71_linux_bd_wrapper) |                                                     (top) |          0 |          0 |       0 |    0 |     0 |      0 |      0 |          0 |
+|   bx71_linux_bd_i         |                                             bx71_linux_bd |      19878 |      18789 |     766 |  323 | 32638 |     42 |      5 |         74 |
+|     v_tc_panel            |                                bx71_linux_bd_v_tc_panel_0 |        957 |        952 |       0 |    5 |  2597 |      0 |      0 |          0 |
+|       U0                  |                           bx71_linux_bd_v_tc_panel_0_v_tc |        957 |        952 |       0 |    5 |  2597 |      0 |      0 |          0 |
+|     axi_dma_awg           |                               bx71_linux_bd_axi_dma_awg_0 |        547 |        511 |       0 |   36 |   822 |      1 |      1 |          0 |
+|       U0                  |                       bx71_linux_bd_axi_dma_awg_0_axi_dma |        547 |        511 |       0 |   36 |   822 |      1 |      1 |          0 |
+|     axi_dma_cap           |                               bx71_linux_bd_axi_dma_cap_0 |       1406 |       1324 |       8 |   74 |  2847 |      1 |      1 |          0 |
+|       U0                  |                       bx71_linux_bd_axi_dma_cap_0_axi_dma |       1406 |       1324 |       8 |   74 |  2847 |      1 |      1 |          0 |
+|     axi_vdma_panel        |                            bx71_linux_bd_axi_vdma_panel_0 |       1200 |       1125 |       0 |   75 |  1835 |      3 |      2 |          0 |
+|       U0                  |                   bx71_linux_bd_axi_vdma_panel_0_axi_vdma |       1200 |       1125 |       0 |   75 |  1835 |      3 |      2 |          0 |
+|     bx71_pl_ctrl_0        |                            bx71_linux_bd_bx71_pl_ctrl_0_0 |         67 |         67 |       0 |    0 |   142 |      0 |      0 |          0 |
+|       inst                |               bx71_linux_bd_bx71_pl_ctrl_0_0_bx71_pl_ctrl |         67 |         67 |       0 |    0 |   142 |      0 |      0 |          0 |
+|     capture_0             |                                 bx71_linux_bd_capture_0_0 |      11188 |      11041 |      44 |  103 | 18658 |     20 |      0 |         74 |
+|       (capture_0)         |                                 bx71_linux_bd_capture_0_0 |        372 |        372 |       0 |    0 |     0 |      0 |      0 |          0 |
+|       inst                |                     bx71_linux_bd_capture_0_0_bx71_fabric |      10853 |      10706 |      44 |  103 | 18658 |     20 |      0 |         74 |
+|     control_axi           |                               bx71_linux_bd_control_axi_0 |        495 |        495 |       0 |    0 |   482 |      0 |      0 |          0 |
+|       inst                |                       bx71_linux_bd_control_axi_0_bd_a01a |        495 |        495 |       0 |    0 |   482 |      0 |      0 |          0 |
+|     ddr_disp_axi          |                              bx71_linux_bd_ddr_disp_axi_0 |        399 |        303 |      94 |    2 |   368 |      0 |      0 |          0 |
+|       inst                |                      bx71_linux_bd_ddr_disp_axi_0_bd_e2e6 |        399 |        303 |      94 |    2 |   368 |      0 |      0 |          0 |
+|     ddr_dsp_axi           |                               bx71_linux_bd_ddr_dsp_axi_0 |       3266 |       2620 |     620 |   26 |  4244 |      0 |      0 |          0 |
+|       inst                |                       bx71_linux_bd_ddr_dsp_axi_0_bd_dbd5 |       3266 |       2620 |     620 |   26 |  4244 |      0 |      0 |          0 |
+|     dds_cap_fifo          |                              bx71_linux_bd_dds_cap_fifo_0 |         38 |         38 |       0 |    0 |    69 |     16 |      0 |          0 |
+|       inst                |   bx71_linux_bd_dds_cap_fifo_0_axis_data_fifo_v2_0_18_top |         38 |         38 |       0 |    0 |    69 |     16 |      0 |          0 |
+|     pair_packets_0        |                            bx71_linux_bd_pair_packets_0_0 |         80 |         80 |       0 |    0 |    65 |      0 |      0 |          0 |
+|       inst                |          bx71_linux_bd_pair_packets_0_0_bx71_pair_packets |         80 |         80 |       0 |    0 |    65 |      0 |      0 |          0 |
+|     v_axi4s_vid_out_0     |                         bx71_linux_bd_v_axi4s_vid_out_0_0 |        179 |        179 |       0 |    0 |   425 |      1 |      1 |          0 |
+|       inst                | bx71_linux_bd_v_axi4s_vid_out_0_0_v_axi4s_vid_out_v4_0_22 |        179 |        179 |       0 |    0 |   425 |      1 |      1 |          0 |
++---------------------------+-----------------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

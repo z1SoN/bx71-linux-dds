@@ -1,5 +1,6 @@
 #pragma once
 #include "fw.hpp"
+#include "bx71_hw.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -33,15 +34,49 @@ inline Spectrum spectrum(const Wave &samples, int n) {
     return out;
 }
 
+// 仅显式 Preview 允许在当前工作线程使用单精度。
+inline thread_local bx71_hw_t *active_fft=nullptr;
+struct FftLease {
+    bx71_hw_t *previous;
+    explicit FftLease(bx71_hw_t *hw):previous(active_fft) {active_fft=hw;}
+    ~FftLease(){active_fft=previous;}
+};
+inline void radix(Spectrum &v,bool inverse) {
+    size_t n=v.size();
+    if(!active_fft || n<BX71_HW_MIN_PREVIEW_POINTS) {fw_fft(v,inverse);return;}
+    checkpoint();
+    if(n>BX71_HW_MAX_PREVIEW_POINTS) {
+        const size_t half=n/2;
+        Spectrum a(half),b(half);
+        for(size_t i=0;i<half;i++){a[i]=v[2*i];b[i]=v[2*i+1];}
+        radix(a,inverse);radix(b,inverse);
+        const double gain=inverse?.5:1.;
+        for(size_t i=0;i<half;i++) {
+            auto t=b[i]*std::polar(1.,(inverse?tau:-tau)*i/n);
+            v[i]=(a[i]+t)*gain;v[i+half]=(a[i]-t)*gain;
+        }
+        return;
+    }
+    // 两个后端均支持原地 FFT，避免为每次内部变换分配第二个复数缓冲。
+    std::vector<float> in(2*n);
+    for(size_t i=0;i<n;i++){in[2*i]=float(v[i].real());in[2*i+1]=float(v[i].imag());}
+    if(bx71_hw_fft_f32(active_fft,in.data(),in.data(),n,inverse))
+        throw std::runtime_error(bx71_hw_last_error(active_fft));
+    for(size_t i=0;i<n;i++) v[i]={in[2*i],in[2*i+1]};
+}
+
+bool mixed_fft(Spectrum &data,bool inverse);
+
 // Bluestein preserves the measurement's actual N-point grid. Only the internal
 // convolution uses power-of-two padding.
 inline void transform(Spectrum &values, bool inverse = false) {
     int n = static_cast<int>(values.size());
     checkpoint();
     if ((n & (n - 1)) == 0) {
-        fw_fft(values, inverse);
+        radix(values, inverse);
         return;
     }
+    if (!active_fft && mixed_fft(values,inverse)) return;
     int size = power_two(2 * n - 1);
     Spectrum input(size), kernel(size);
     double sign = inverse ? -1 : 1;
@@ -52,10 +87,10 @@ inline void transform(Spectrum &values, bool inverse = false) {
         input[i] = values[i] * std::conj(chirp);
         values[i] = std::conj(chirp);
     }
-    fw_fft(input, false);
-    fw_fft(kernel, false);
+    radix(input, false);
+    radix(kernel, false);
     for (int i = 0; i < size; ++i) input[i] *= kernel[i];
-    fw_fft(input, true);
+    radix(input, true);
     for (int i = 0; i < n; ++i) values[i] *= input[i] / (inverse ? static_cast<double>(n) : 1.);
 }
 
@@ -65,6 +100,11 @@ inline double angle(double degrees) {
     if (result > 180) result -= 360;
     if (result <= -180) result += 360;
     return result;
+}
+
+// Chirp PhaseWrap subtracts the nearest turn, with halfway cases away from zero.
+inline double chirp_wrapped(double degrees) {
+    return degrees - 360. * std::round(degrees / 360.);
 }
 
 inline J number(double value) {
@@ -116,6 +156,16 @@ inline Wave impulse_window(int count, int peak) {
         values[i] = equiripple(std::cos(i * (pi / left) - pi));
     for (int i = 0; i < right; ++i)
         values[count - right + i] = equiripple(std::cos(i * (pi * (1 - 2.0 / right) / right)));
+    return values;
+}
+
+// AP 的全分辨率图包含覆盖请求区间的完整 FFT 频格。以 20 Hz 为下限时，
+// 若间距为 4.87013 Hz，第一点在第 4 格，不能把它移动到 20 Hz 后再插值。
+inline Wave covering_grid(double start, double stop, int length, int rate) {
+    const int first = std::max(1, int(std::floor(start * length / rate)));
+    const int last = std::min(length/2-1, int(std::ceil(stop * length / rate)));
+    Wave values;
+    for (int k=first; k<=last; ++k) values.push_back(k * (double(rate)/length));
     return values;
 }
 

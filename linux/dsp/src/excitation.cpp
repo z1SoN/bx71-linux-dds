@@ -134,7 +134,8 @@ Wave excitation(const J &cfg,int rate,double db) {
     const double last=kind==0?std::min(rate*.49,stop*1.05):std::min(rate*.5,stop*1.1);
     double ratio=last/first,l=duration/std::log(ratio),factor=2*fw_pi*first*l;
     const double t2=l*std::log(stop/first), dt=1.0/rate;
-    const int n=kind==0?int(std::round((duration-begin)/dt)):std::max(2048,int(std::nearbyint(duration*rate)));
+    const ChirpSpan span(rate,begin,duration,t2);
+    const int n = span.count;
     double base=std::pow(ratio,1/duration), phase0=2*fw_pi*(first*l*(1-std::pow(ratio,begin/duration)));
     double hz=first*std::exp(begin/l), step=std::exp(dt/l), level=amp(first);
     Wave out(n);
@@ -144,7 +145,7 @@ Wave excitation(const J &cfg,int rate,double db) {
         double phase=kind==0?factor*(std::pow(base,time)-1)+phase0:factor*(std::exp(time/l)-1);
         double env=1;
         if (kind==0 && i<int(std::floor(-begin/dt))) env=.5+.5*std::cos(std::clamp(time*fw_pi/begin,0.,fw_pi));
-        else if ((kind==1 && time>t2) || (kind==0 && i>=n-int(std::floor((duration-t2)/dt))))
+        else if (i >= span.tail_start)
             env=.5+.5*std::cos(fw_pi*std::clamp((time-t2)/(duration-t2),0.,1.));
         out[i]=(mode?amp(hz):level)*env*env*std::sin(phase);
     }

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(RemixApp)/../src/ApxRemix.App/ViewModels/MonitorPowerAverage.cs" Link="MonitorPowerAverage.cs" />
+    <Compile Include="$(RemixApp)/../src/ApxRemix.App/Controls/TracePoints.cs" Link="TracePoints.cs" />
+    <Compile Include="$(RemixApp)/../src/ApxRemix.App/Controls/SpectrumRange.cs" Link="SpectrumRange.cs" />
+    <Compile Include="$(RemixApp)/../src/ApxRemix.App/Controls/LiveDisplayRange.cs" Link="LiveDisplayRange.cs" />
+    <Reference Include="Avalonia.Base" HintPath="$(RemixApp)/Avalonia.Base.dll" />
+    <Reference Include="ApxRemix.Core" HintPath="$(RemixApp)/ApxRemix.Core.dll" />
+  </ItemGroup>
+</Project>

@@ -35,14 +35,14 @@ jobs:
         run: |
           OUT="${RUNNER_TEMP}/bx71-artifacts"
           mkdir -p "$OUT"
-          sudo gzip -1 -c build/sd_image/bx71_ubuntu_v2.1.img > "$OUT/bx71_ubuntu_v2.1.img.gz"
+          sudo gzip -1 -c build/sd_image/bx71_ubuntu.img > "$OUT/bx71_ubuntu.img.gz"
           for f in BOOT.BIN u-boot.img u-boot.itb zImage devicetree.dtb boot.scr; do
             if sudo test -f "build/sd_image/out/$f"; then
               sudo cat "build/sd_image/out/$f" > "$OUT/$f"
             fi
           done
           ls -lh "$OUT"
-          test -s "$OUT/bx71_ubuntu_v2.1.img.gz"
+          test -s "$OUT/bx71_ubuntu.img.gz"
           test -s "$OUT/BOOT.BIN"
           test -s "$OUT/zImage"
           test -s "$OUT/devicetree.dtb"
